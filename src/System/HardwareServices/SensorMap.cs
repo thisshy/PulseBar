@@ -245,7 +245,7 @@ namespace LiteMonitor.src.SystemServices
 
                     foreach (var t in candidatesMoboTemps)
                     {
-                        if (!t.Value.HasValue) continue;
+                        if (!t.Value.HasValue || Has(t.Name, "CPU") || Has(t.Name, "Core")) continue;
                         float v = t.Value.Value;
                         
                         // 1. 收集宽范围 (0 - 95)，严格过滤掉 >95 的异常值/虚假值 (原逻辑是 110，太宽了)

@@ -19,52 +19,60 @@ internal static class DialStrip
 
     internal static bool Matches(List<Column> cols)
     {
-        if (cols.Count != 4) return false;
-        for (int i = 0; i < cols.Count; i++)
-            if (!MetricCatalog.All.Contains(cols[i].Top?.Key) || !MetricCatalog.All.Contains(cols[i].Bottom?.Key))
-                return false;
+        if (cols.Count==0) return false;
+        for (int i=0;i<cols.Count;i++)
+        {
+            var col=cols[i];
+            if (!MetricCatalog.All.Contains(col.Top?.Key)) return false;
+            if (col.Bottom==null ? i!=cols.Count-1 : !MetricCatalog.All.Contains(col.Bottom.Key)) return false;
+        }
         return true;
     }
 
-    // Layout and hit targets share the same reference grid. Neither varies with digit count.
-    internal static int Layout(List<Column> cols, int height)
+    // Preserve the original pixel grid at four columns. Every other count grows by one pair.
+    private static int EdgeAt(int i,int count) => count==4 ? Edges[i] : 160*i;
+
+    internal static int Layout(List<Column> cols, int height, int maxWidth=int.MaxValue)
     {
-        int width = height * 8;
-        for (int i = 0; i < cols.Count; i++)
+        int count=cols.Count;
+        int width=Math.Min(maxWidth,height*2*count);
+        for (int i=0;i<count;i++)
         {
-            int x = Edges[i] * width / 640, next = Edges[i+1] * width / 640;
-            var col = cols[i];
-            col.ColumnWidth = next - x;
-            col.Bounds = new Rectangle(x, 0, next-x, height);
-            col.BoundsTop = new Rectangle(x, 0, next-x, height/2);
-            col.BoundsBottom = new Rectangle(x, height/2, next-x, height-height/2);
+            int x=EdgeAt(i,count)*width/(160*count), next=EdgeAt(i+1,count)*width/(160*count);
+            var col=cols[i];
+            col.ColumnWidth=next-x;
+            col.Bounds=new Rectangle(x,0,next-x,height);
+            col.BoundsTop=col.Bottom==null ? col.Bounds : new Rectangle(x,0,next-x,height/2);
+            col.BoundsBottom=col.Bottom==null ? Rectangle.Empty : new Rectangle(x,height/2,next-x,height-height/2);
         }
         return width;
     }
 
     internal static void Paint(Graphics g, List<Column> cols, Size size)
     {
-        if (size.Width < 1 || size.Height < 1) return;
+        if (size.Width < 1 || size.Height < 1 || cols.Count==0) return;
         var saved = g.Save();
         try
         {
-            g.ScaleTransform(size.Width/640f, size.Height/80f);
+            int span=cols.Count*160;
+            g.ScaleTransform(size.Width/(float)span, size.Height/80f);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            using var bg = new LinearGradientBrush(new Rectangle(-1,-1,642,82), Color.Black, Color.Black, 14f);
+            using var bg = new LinearGradientBrush(new Rectangle(-1,-1,span+2,82), Color.Black, Color.Black, 14f);
             bg.InterpolationColors = new ColorBlend {
                 Colors = [Color.FromArgb(23,40,60),Color.FromArgb(30,27,49),Color.FromArgb(37,31,56),Color.FromArgb(19,40,59)],
                 Positions = [0, .33f, .67f, 1]
             };
-            g.FillRectangle(bg, -1, -1, 642, 82);
+            g.FillRectangle(bg, -1, -1, span+2, 82);
             using var divider = new Pen(Color.FromArgb(39, Color.White));
-            for (int j = 1; j <= 3; ++j) g.DrawLine(divider, Edges[j], 15, Edges[j], 65);
+            for (int j = 1; j < cols.Count; ++j) g.DrawLine(divider, EdgeAt(j,cols.Count), 15, EdgeAt(j,cols.Count), 65);
             for (int i = 0; i < cols.Count; i++)
             {
                 var col = cols[i];
-                int x = Edges[i];
+                int x = EdgeAt(i,cols.Count);
                 var state = g.Save();
-                if (col.Top!.Key == "CPU.Temp" && col.Bottom!.Key == "CPU.Power")
+                if (col.Bottom==null) Single(g,col.Top!,x,40);
+                else if (col.Top!.Key == "CPU.Temp" && col.Bottom!.Key == "CPU.Power")
                     Gauge(g, col, x, Ice, false);
                 else if (col.Top.Key == "GPU.Load" && col.Bottom!.Key == "GPU.Power")
                     Gauge(g, col, x, Lilac, true);

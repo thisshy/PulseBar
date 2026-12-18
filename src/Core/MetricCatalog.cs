@@ -17,11 +17,16 @@ internal static class MetricCatalog
     internal static string[] NormalizeHover(IEnumerable<string>? keys)
     {
         var chosen = keys?.Where(k=>All.Contains(k)).Distinct().ToArray();
-        return chosen is { Length: > 0 } ? chosen : DefaultHover.ToArray();
+        if (chosen==null || (chosen.Length==0 && keys!.Any())) return DefaultHover.ToArray();
+        return chosen;
     }
 
     internal static string Name(string key,bool zh)
     {
+        if (key=="CPU.Fan" && SystemServices.FirmwareFans.ChannelOne) return zh ? "系统风扇 1" : "Fan 1";
+        if (key=="CASE.Fan" && SystemServices.FirmwareFans.ChannelTwo) return zh ? "系统风扇 2" : "Fan 2";
+        if (key=="CPU.Voltage" && SystemServices.HardwareMonitor.Instance?.SensorName(key)?.Contains("VID",StringComparison.OrdinalIgnoreCase)==true)
+            return zh ? "CPU 电压 VID" : "CPU VID";
         var label=LanguageManager.T("Items."+key);
         if (!zh) return label;
         return key switch
@@ -37,6 +42,8 @@ internal static class MetricCatalog
 
     internal static string Compact(string key,bool zh) => key switch
     {
+        "CPU.Fan" when SystemServices.FirmwareFans.ChannelOne => zh ? "风扇1" : "Fan1",
+        "CASE.Fan" when SystemServices.FirmwareFans.ChannelTwo => zh ? "风扇2" : "Fan2",
         "CPU.Fan" => "CPU",
         "CPU.Pump" => zh ? "水泵" : "Pump",
         "GPU.Fan" => "GPU",

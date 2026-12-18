@@ -50,12 +50,12 @@ namespace LiteMonitor
         /// <summary>
         /// Build：横屏/任务栏共用布局
         /// </summary>
-        public int Build(List<Column> cols, int taskbarHeight = 32)
+        public int Build(List<Column> cols, int taskbarHeight = 32, int maxWidth=int.MaxValue)
         {
             if (cols == null || cols.Count == 0) return 0;
             if (_mode == LayoutMode.Taskbar && _settings.EnableDialStrip && DialStrip.Matches(cols))
             {
-                PanelWidth = DialStrip.Layout(cols, taskbarHeight);
+                PanelWidth = DialStrip.Layout(cols, taskbarHeight,maxWidth);
                 return taskbarHeight;
             }
             

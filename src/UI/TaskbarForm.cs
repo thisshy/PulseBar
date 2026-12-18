@@ -90,7 +90,7 @@ namespace LiteMonitor
             // 但随后的 Tick 会在获取到新数据后自动 Build
             if (_cols != null && _cols.Count > 0)
             {
-                _layout.Build(_cols, _bizHelper.Height);
+                _layout.Build(_cols, _bizHelper.Height,_bizHelper.MaxStripWidth());
                 Width = _layout.PanelWidth;
                 _bizHelper.UpdatePlacement(Width);
             }
@@ -210,12 +210,14 @@ namespace LiteMonitor
                 bool isUninitialized = (_cols.Count > 0 && _cols[0].Bounds.IsEmpty);
 
                 // 2. 常规检查：如果内容长度/结构变了（签名变了），也要重算
-                string currentSig = _layout.GetLayoutSignature(_cols) + "_" + _bizHelper.Height;
+                bool strip=_cfg.EnableDialStrip && DialStrip.Matches(_cols);
+                int limit=strip ? _bizHelper.MaxStripWidth() : int.MaxValue;
+                string currentSig = strip ? $"strip-{_cols.Count}-{_bizHelper.Height}-{limit}" : _layout.GetLayoutSignature(_cols) + "_" + _bizHelper.Height;
                 bool isContentChanged = (currentSig != _lastLayoutSignature);
 
                 if (isUninitialized || isContentChanged)
                 {
-                    _layout.Build(_cols, _bizHelper.Height);
+                    _layout.Build(_cols, _bizHelper.Height,limit);
                     Width = _layout.PanelWidth;
                     Height = _bizHelper.Height;
                     

@@ -16,8 +16,8 @@ public sealed partial class SettingsForm : Form
     private readonly MainForm _main;
     private readonly bool _zh;
     private readonly List<Face> _cards = new();
-    private readonly string[] _slots;
-    private int _tab, _picking = -1, _hoverSlot = -1;
+    private readonly List<string> _slots;
+    private int _tab, _hoverSlot = -1;
     private bool _orderChanged;
     private Point? _move;
     private float ScaleUi => ClientSize.Width/(float)W;
@@ -56,7 +56,7 @@ public sealed partial class SettingsForm : Form
         _live = cfg; _draft = cfg.DeepClone(); _ui = ui; _main = mainForm;
         _zh = cfg.Language.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
         var current = cfg.MonitorItems.Where(i=>i.VisibleInTaskbar).OrderBy(i=>i.TaskbarSortIndex).Select(i=>i.Key).ToArray();
-        _slots = current.Length==8 && current.All(MetricCatalog.All.Contains) ? current : DialStrip.Keys.ToArray();
+        _slots = current.Where(MetricCatalog.All.Contains).Distinct().ToList();
         _hover.AddRange(MetricCatalog.NormalizeHover(cfg.HoverKeys));
         Text = T("PulseBar 设置","PulseBar settings");
         Icon = Properties.Resources.AppIcon;
@@ -79,8 +79,7 @@ public sealed partial class SettingsForm : Form
 
     public void SwitchPage(string key)
     {
-        _tab = key switch { "Sensors" => 1, "Appearance" => 2, "Hover" => 3, _ => 0 };
-        _picking = -1;
+        _tab = key switch { "Sensors" => 1, "Appearance" => 2, "Hover" => 3, "Order" => 4, _ => 0 };
         ClearSearch();
         Build();
     }
@@ -100,36 +99,29 @@ public sealed partial class SettingsForm : Form
         SuspendLayout();
         _cards.Clear();
         while (Controls.Count>0) Controls[0].Dispose();
-        int[] tabs=[0,3,1,2];
-        string[] titles = [T("显示","Display"),T("传感器","Sensors"),T("外观","Style"),T("浮窗","Popup")];
+        int[] tabs=[0,3,4,1,2];
+        string[] titles = [T("任务栏","Taskbar"),T("传感器","Sensors"),T("常规","General"),T("浮窗","Popup"),T("排列","Order")];
         for (int i=0; i<tabs.Length; i++)
         {
             int index = tabs[i];
-            Add(titles[index],259+83*i,18,83,32,(g,over)=>{
+            Add(titles[index],213+76*i,18,76,32,(g,over)=>{
                 bool active = index == _tab;
                 g.Clear(Bar);
-                if (active || over) Box(g,new(3,3,77,26),6,active ? Selected : Edge);
-                Label(g,titles[index],0,16,83,13,active?Title:Muted,active,Center);
-            },()=>{ _tab=index; _picking=-1; ClearSearch(); Build(); });
+                if (active || over) Box(g,new(3,3,70,26),6,active ? Selected : Edge);
+                Label(g,titles[index],0,16,76,13,active?Title:Muted,active,Center);
+            },()=>{ _tab=index; ClearSearch(); Build(); });
         }
         Add(T("关闭","Close"),612,18,32,32,(g,over)=>{
             if (over) Box(g,new(1,1,30,30),7,Color.FromArgb(142,58,74));
             Symbol(g,"close",16,16,over ? Title : Muted);
         },Close);
         if (Picking) BuildPicker();
-        else if (_tab==0) BuildDisplay();
+        else if (_tab==4) BuildOrder();
         else if (_tab==1) BuildSensors();
         else BuildStyle();
 
-        if (_picking<0)
-        {
-            if (_tab==0) ActionButton(T("恢复默认排列","Reset layout"),23,471,126,false,()=>{
-                DialStrip.Keys.CopyTo(_slots,0); _orderChanged=true; Build();
-            });
-            ActionButton(T("取消","Cancel"),446,471,82,false,Close);
-            ActionButton(T("保存","Save"),540,471,98,true,SaveAndClose);
-        }
-        else ActionButton(T("返回","Back"),540,471,98,false,()=>{ _picking=-1; Build(); });
+        ActionButton(T("取消","Cancel"),446,471,82,false,Close);
+        ActionButton(T("保存","Save"),540,471,98,true,SaveAndClose);
         ResumeLayout();
         Invalidate(true);
     }
@@ -147,31 +139,50 @@ public sealed partial class SettingsForm : Form
         Box(g,new(.5f,.5f,W-1,H-1),18,Surface,Edge);
         using (var logo=Properties.Resources.AppIcon.ToBitmap()) g.DrawImage(logo,22,18,32,32);
         Label(g,"PulseBar",63,34,104,20,Title,true,Near,true);
-        Label(g,T("设置","Settings"),170,35,90,14,Muted);
-        Box(g,new(254,18,342,32),8,Bar);
+        Box(g,new(208,18,390,32),8,Bar);
         using var pen=new Pen(Color.FromArgb(42,54,75));
         g.DrawLine(pen,24,66,640,66);
         g.DrawLine(pen,24,457,640,457);
-        if (_picking<0 && _tab==0)
-            foreach (int y in new[]{331,388}) g.DrawLine(pen,24,y,640,y);
         if (Picking) { DrawPicker(g); return; }
-        string heading = _tab switch { 1=>T("硬件来源","Hardware sources"), 2=>T("任务栏与浮窗","Taskbar and popup"), _=>T("监控项目","Metrics") };
-        Label(g,heading,25,97,285,21,Title,true);
-        if (_tab==0)
+        if (_tab==1) Label(g,T("硬件来源","Sources"),25,97,285,21,Title,true);
+        if (_tab==4)
         {
-            Box(g,new(126,85,74,24),12,Bar);
-            Label(g,T("已选 8 项","8 selected"),126,97,74,12,Muted,false,Center);
-            Label(g,T("单击替换 · 拖动交换位置","Click to replace · Drag to swap"),259,98,378,13,Muted,false,Far);
+            Label(g,T("拖动调整位置","Drag to reorder"),25,97,190,19,Title,true);
+            Label(g,T($"已选 {Ordered.Count} 项",$"{Ordered.Count} selected"),219,97,138,13,Muted);
+            if (Ordered.Count==0)
+                Label(g,T("先在对应页面勾选监控项","Choose metrics on the relevant tab first"),24,280,616,15,Muted,false,Center);
+            Label(g,_orderHover ? T("按序显示，项目较多时自动分栏","Long lists use two columns") :
+                T("每列两项，从左至右排列","Two per column, left to right"),25,487,387,13,Muted);
         }
-        else if (_tab!=1) Label(g,T("仅此设备","This device"),458,97,180,13,Muted,false,Far);
     }
 
-    private void BuildDisplay()
+    private bool _orderHover;
+    private List<string> Ordered => _orderHover ? _hover : _slots;
+
+    private void BuildOrder()
     {
-        for (int i=0;i<8;i++)
+        ActionButton(T("任务栏顺序","Taskbar order"),373,80,119,!_orderHover,()=>{ _orderHover=false; Build(); });
+        ActionButton(T("浮窗顺序","Popup order"),507,80,126,_orderHover,()=>{ _orderHover=true; Build(); });
+        var list=Ordered;
+        for (int i=0;i<list.Count;i++)
         {
             int slot=i;
-            var b=Card(_slots[i],i/2,i%2,slot,()=>{ _picking=slot; ClearSearch(); Build(); });
+            string key=list[i];
+            int col=_orderHover ? i%4 : (i/2)%4;
+            int row=_orderHover ? i/4 : 2*(i/8)+i%2;
+            var tint=Accent(key);
+            bool dense=list.Count>16;
+            int h=dense ? 36 : 69;
+            var b=Add(NameOf(key),25+155*col,126+(dense ? 40 : 78)*row,148,h,(g,over)=>{
+                bool selected=_hoverSlot==slot;
+                Box(g,new(1,1,146,h-2),dense ? 7 : 10,Color.FromArgb(selected?53:over?37:17,tint),
+                    selected || over ? tint : Color.FromArgb(61,tint));
+                if (!dense) Symbol(g,key,21,21,tint);
+                Label(g,NameOf(key),12,dense ? 18 : h-21,114,dense ? 13 : 15,Title,true);
+                using var brush=new SolidBrush(Color.FromArgb(170,tint));
+                for (int a=0;a<2;a++) for (int j=0;j<3;j++) g.FillEllipse(brush,124+5*a,(dense?11:14)+5*j,2.6f,2.6f);
+            },()=>{});
+            b.Cursor=Cursors.SizeAll;
             _cards.Add(b);
             b.MouseMove += (_,e)=>{
                 if (e.Button!=MouseButtons.Left) return;
@@ -184,43 +195,19 @@ public sealed partial class SettingsForm : Form
                 if (e.Button!=MouseButtons.Left || b.IsDisposed) return;
                 int target=FindSlot(b,e.Location);
                 _hoverSlot=-1;
-                if (target>=0 && target!=slot) SelectMetric(slot,_slots[target]);
+                if (target>=0 && target!=slot)
+                {
+                    (list[slot],list[target])=(list[target],list[slot]);
+                    if (!_orderHover) _orderChanged=true;
+                    Build();
+                }
                 else foreach (var c in _cards) c.Invalidate();
             };
         }
-        Segments(303,"time",T("刷新间隔","Refresh interval"),["0.5 "+T("秒","s"),"1 "+T("秒","s"),"2 "+T("秒","s")],
-            [500,1000,2000],()=>_draft.RefreshMs,v=>_draft.RefreshMs=v);
-        Toggle(360,"start",T("开机启动","Run at sign-in"),"",()=>_draft.AutoStart,v=>_draft.AutoStart=v);
-        Fallback(417);
     }
 
     private int FindSlot(Control source,Point pt) =>
         _cards.FindIndex(c=>c.Bounds.Contains(PointToClient(source.PointToScreen(pt))));
-
-    private Face Card(string key,int col,int row,int slot,Action click)
-    {
-        var tint=Accent(key);
-        return Add(NameOf(key),25+155*col,128+76*row,148,69,(g,over)=>{
-            bool selected=_hoverSlot==slot;
-            const int height=69;
-            Box(g,new(1,1,146,height-2),10,Color.FromArgb(selected?53:over?37:17,tint),
-                selected || over ? tint : Color.FromArgb(61,tint));
-            Symbol(g,key,21,21,tint);
-            using var brush=new SolidBrush(Color.FromArgb(170,tint));
-            for (int i=0;i<2;i++) for (int j=0;j<3;j++) g.FillEllipse(brush,124+5*i,14+5*j,2.6f,2.6f);
-            Label(g,NameOf(key),13,height-21,125,15,Title,true);
-        },click);
-    }
-
-    private void SelectMetric(int index,string key)
-    {
-        int existing=Array.IndexOf(_slots,key);
-        if (existing>=0) _slots[existing]=_slots[index];
-        _slots[index]=key;
-        _orderChanged=true;
-        _picking=-1;
-        Build();
-    }
 
     private void BuildSensors()
     {
@@ -247,15 +234,18 @@ public sealed partial class SettingsForm : Form
 
     private void BuildStyle()
     {
-        Toggle(151,"dial",T("任务栏仪表环","Taskbar dials"),T("双行布局 · 成对的温度或使用率与功耗显示圆环","Pair temperature or usage with power in two rows"),
+        Toggle(95,"dial",T("任务栏仪表环","Taskbar dials"),T("双行布局 · 成对的温度或使用率与功耗显示圆环","Pair temperature or usage with power in two rows"),
             ()=>_draft.EnableDialStrip,v=>{ _draft.EnableDialStrip=v; if(v) _draft.TaskbarSingleLine=false; });
-        Segments(215,"MEM.Load",T("内存显示","Memory"),[T("容量","Size"),T("百分比","Percent")],
+        Segments(150,"MEM.Load",T("内存显示","Memory"),[T("容量","Size"),T("百分比","Percent")],
             [1,0],()=>_draft.MemoryDisplayMode,v=>_draft.MemoryDisplayMode=v);
-        Toggle(280,"eye",T("悬停显示详情","Hover details"),T("鼠标移至任务栏面板时显示实时读数","Show live readings over the taskbar"),
-            ()=>_draft.TaskbarHoverShowAll,v=>_draft.TaskbarHoverShowAll=v);
-        Segments(344,"time",T("浮窗大小","Popup size"),["85%","100%","115%"],
+        Toggle(205,"eye",T("悬停显示详情","Hover details"),T("鼠标移至任务栏面板时显示实时读数","Show live readings over the taskbar"),
+            ()=>_draft.TaskbarHoverShowAll,v=>{ _draft.TaskbarHoverShowAll=v; if(v && _hover.Count==0) _hover.AddRange(MetricCatalog.DefaultHover); });
+        Segments(260,"time",T("浮窗大小","Popup size"),["85%","100%","115%"],
             [85,100,115],()=>_draft.HoverScalePercent,v=>_draft.HoverScalePercent=v);
-        Toggle(408,"NET.Up",T("任务栏靠左","Align left"),"",()=>_draft.TaskbarAlignLeft,v=>_draft.TaskbarAlignLeft=v);
+        Segments(370,"time",T("刷新间隔","Refresh interval"),["0.5 "+T("秒","s"),"1 "+T("秒","s"),"2 "+T("秒","s")],
+            [500,1000,2000],()=>_draft.RefreshMs,v=>_draft.RefreshMs=v);
+        Toggle(425,"start",T("开机启动","Run at sign-in"),"",()=>_draft.AutoStart,v=>_draft.AutoStart=v);
+        Toggle(315,"NET.Up",T("任务栏靠左","Align left"),"",()=>_draft.TaskbarAlignLeft,v=>_draft.TaskbarAlignLeft=v);
     }
 
     private void Fallback(int y) => Toggle(y,"gpu",T("核显补充读取","Integrated GPU fallback"),
@@ -342,13 +332,16 @@ public sealed partial class SettingsForm : Form
         {
             foreach (var item in _live.MonitorItems)
             {
-                int i=Array.IndexOf(_slots,item.Key);
+                int i=_slots.IndexOf(item.Key);
                 item.VisibleInTaskbar=i>=0;
                 if (i>=0) item.TaskbarSortIndex=i+1;
             }
             _draft.TaskbarSingleLine=false;
+            _live.ShowTaskbar=_slots.Count>0;
+            if (!_live.ShowTaskbar) _live.HideTrayIcon=false;
         }
-        _live.HoverKeys=MetricCatalog.NormalizeHover(_hover);
+        _live.HoverKeys=_hover.ToArray();
+        if (_hover.Count==0) _draft.TaskbarHoverShowAll=false;
         _live.PreferredCpuFan=_draft.PreferredCpuFan;
         _live.PreferredCpuPump=_draft.PreferredCpuPump;
         _live.PreferredCaseFan=_draft.PreferredCaseFan;
@@ -369,7 +362,6 @@ public sealed partial class SettingsForm : Form
 
     private void SaveAndClose()
     {
-        if (_hover.Count==0) { SwitchPage("Hover"); return; }
         bool autoChange = _live.AutoStart!=_draft.AutoStart;
         CommitDraft();
         _live.Save();
@@ -383,7 +375,7 @@ public sealed partial class SettingsForm : Form
         if (keyData==Keys.Escape && Picking && _query.Length>0) { _search?.Clear(); return true; }
         if (keyData==Keys.Escape)
         {
-            if (_picking>=0) { _picking=-1; Build(); } else Close();
+            Close();
             return true;
         }
         if (keyData==(Keys.Control|Keys.S)) { SaveAndClose(); return true; }

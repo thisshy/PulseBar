@@ -113,6 +113,27 @@ namespace LiteMonitor.src.UI.Helpers
             return _taskbarRect.Height > _taskbarRect.Width;
         }
 
+        private long _nextWidgetCheck;
+        private int _widgetWidth;
+        private int WidgetWidth()
+        {
+            if (Environment.TickCount64>=_nextWidgetCheck)
+            {
+                _widgetWidth=TaskbarWinHelper.GetWidgetsWidth();
+                _nextWidgetCheck=Environment.TickCount64+5000;
+            }
+            return _widgetWidth;
+        }
+
+        public int MaxStripWidth()
+        {
+            if (_taskbarRect.Width<=0) return int.MaxValue;
+            int right=_taskbarRect.Right-(_isWin11 ? 100 : 10);
+            if (_hTray!=IntPtr.Zero && _winHelper.GetWindowRectWrapper(_hTray,out Rectangle tray) &&
+                tray.Left>_taskbarRect.Left && tray.Left<_taskbarRect.Right) right=tray.Left;
+            return Math.Max(80,right-_taskbarRect.Left-16-WidgetWidth()-Math.Abs(_cfg.TaskbarManualOffset));
+        }
+
         public void UpdatePlacement(int panelWidth)
         {
             if (_hTaskbar == IntPtr.Zero) return;
@@ -157,7 +178,7 @@ namespace LiteMonitor.src.UI.Helpers
             bool sysCentered = TaskbarWinHelper.IsCenterAligned();
             bool isPrimary = currentScreen.Primary;
             
-            int rawWidgetWidth = TaskbarWinHelper.GetWidgetsWidth();      
+            int rawWidgetWidth = WidgetWidth();
             int manualOffset = _cfg.TaskbarManualOffset; 
             int leftModeTotalOffset = rawWidgetWidth + manualOffset;
             int sysRightAvoid = sysCentered ? 0 : rawWidgetWidth;

@@ -92,8 +92,6 @@ namespace LiteMonitor.src.SystemServices
                     IsCoolerHardware(x.Hw) && 
                     (SensorMap.Has(x.S.Name, "Pump") || SensorMap.Has(x.S.Name, "Speed"))); 
                 
-                if (coolerPump.S == null)
-                    coolerPump = activeFans.FirstOrDefault(x => !IsTaken(x.S) && IsCoolerHardware(x.Hw));
 
                 if (coolerPump.S != null) cpuPump = coolerPump.S;
                 else
@@ -104,15 +102,7 @@ namespace LiteMonitor.src.SystemServices
                 }
             }
 
-            // 智能猜想水泵 (转速 > 3000)
-            if (cpuPump == null)
-            {
-                var highSpeedCandidate = activeFans.Where(x => !IsTaken(x.S) && x.Rpm > 3000)
-                                                   .OrderByDescending(x => x.Rpm)
-                                                   .FirstOrDefault();
-                if (highSpeedCandidate.S != null) cpuPump = highSpeedCandidate.S;
-            }
-
+            // Unnamed high-RPM fans are not evidence of a pump.
             // -----------------------------------------------------------
             // 步骤 5: 确立 机箱风扇
             // -----------------------------------------------------------
@@ -130,7 +120,7 @@ namespace LiteMonitor.src.SystemServices
                 {
                     var sorted = leftovers.OrderBy(x => x.Rpm).ToList();
                     caseFan = sorted.First().S; 
-                    if (cpuPump == null && sorted.Count > 1) cpuPump = sorted.Last().S;
+
                 }
             }
 

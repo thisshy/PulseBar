@@ -60,7 +60,7 @@ namespace LiteMonitor.src.UI.Helpers
         private void SetupMode()
         {
             // 只要开启了悬浮窗功能，就进行初始化 (不再屏蔽穿透模式)
-            if (_cfg.TaskbarHoverShowAll)
+            if (_cfg.TaskbarHoverShowAll && _cfg.HoverKeys.Length>0)
             {
                 if (_tooltipForm == null || _tooltipForm.IsDisposed)
                 {

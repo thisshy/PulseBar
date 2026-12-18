@@ -10,7 +10,9 @@ namespace LiteMonitor.src.SystemServices
 {
     public class HardwareValueProvider : IDisposable
     {
+        internal string? SensorName(string key) => _manualSensorCache.GetValueOrDefault(key)?.Name;
         private readonly Computer _computer;
+        private readonly FirmwareFans _fans = new();
         private readonly Radeon780M _radeon = new();
         private readonly Settings _cfg;
         private readonly SensorMap _sensorMap;
@@ -211,6 +213,9 @@ namespace LiteMonitor.src.SystemServices
                 {
                     PreCacheAllSensors(_sensorMap);
                 }
+                bool Missing(string key, string pref) => string.IsNullOrEmpty(pref) && _cfg.IsAnyEnabled(key) &&
+                    (!_manualSensorCache.TryGetValue(key,out var sensor) || sensor.Value==null);
+                _fans.Update(Missing("CPU.Fan",_cfg.PreferredCpuFan),Missing("CASE.Fan",_cfg.PreferredCaseFan));
             }
         }
 
@@ -432,11 +437,7 @@ namespace LiteMonitor.src.SystemServices
                         {
                             result = sFan.Value;
                         }
-                        else 
-                        {
-                            if (_manualSensorCache.TryGetValue(key, out var autoS) && autoS.Value.HasValue)
-                                result = autoS.Value.Value;
-                        }
+                        result ??= _fans.Get(key);
                         if (result.HasValue && result.Value < 10000f) 
                             _cfg.UpdateMaxRecord(key, result.Value);
                         break;
@@ -531,6 +532,8 @@ namespace LiteMonitor.src.SystemServices
                     }
                 }
 
+                if (key=="GPU.Clock" && _cfg.UseIntegratedGpuFallback && !result.HasValue)
+                    result=_radeon.Get(key,_computer,_sensorMap.CachedGpu);
                 // ★★★ [新增 4] 写入缓存并返回 ★★★
                 if (result.HasValue)
                 {
@@ -584,8 +587,6 @@ namespace LiteMonitor.src.SystemServices
                 : null;
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() => _fans.Dispose();
     }
 }

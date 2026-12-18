@@ -8,6 +8,9 @@ static void Check(bool pass, string info)
     if (!pass) throw new InvalidOperationException(info);
 }
 
+if (args is ["--hardware"]) { HardwareCheck.Run(); return; }
+
+Check(Radeon780M.ClockMHz(800_000_000)==800 && Radeon780M.ClockMHz(800)==800 && Radeon780M.ClockMHz(0)==null, "GPU clock units");
 var config = Settings.Load();
 Check(!config.UseIntegratedGpuFallback, "A clean install must use native sensors");
 Check(config.EnableDialStrip && !config.TaskbarSingleLine, "Default dial layout");
@@ -82,7 +85,6 @@ using (var form=new LiteMonitor.src.UI.SettingsForm(config,null,null!))
         button.GetType().GetMethod(method,flags)!.Invoke(button,[e]);
     }
     void Click(string name) => InvokeControl(ButtonNamed(name),"OnClick",EventArgs.Empty);
-    Click("CPU 温度");
     Snap("choices");
     int OptionsCount() => form.Controls.Cast<Control>().Count(c=>MetricCatalog.All.Contains(c.AccessibleDescription));
     Check(OptionsCount()==32,"All 32 options available at once");
@@ -98,30 +100,39 @@ using (var form=new LiteMonitor.src.UI.SettingsForm(config,null,null!))
     search.Text="流量";
     Check(OptionsCount()==2,"Data synonym");
     search.Clear();
-    Click("返回");
-    Click("CPU 温度"); Click("内网 IP");
+    Click("内网 IP");
     form.CommitDraft();
     var restored=config.DeepClone();
-    Check(restored.MonitorItems.Single(m=>m.Key=="DASH.IP").VisibleInTaskbar,"Text metric survives serialization");
-    Click("恢复默认排列"); form.CommitDraft();
-    Click("浮窗");
-    Snap("hover-settings");
+    Check(restored.MonitorItems.Single(m=>m.Key=="DASH.IP").VisibleInTaskbar &&
+        restored.MonitorItems.Count(m=>m.VisibleInTaskbar)==9,"Ninth metric does not replace an existing item");
+    Click("内网 IP"); Click("CPU 温度"); form.CommitDraft();
+    Check(config.MonitorItems.Count(m=>m.VisibleInTaskbar)==7,"Independent deselection");
+    Click("清空"); form.CommitDraft();
+    Check(!config.ShowTaskbar && !config.HideTrayIcon,"Empty taskbar leaves tray accessible");
+    Click("实时帧率"); form.CommitDraft();
+    Check(config.ShowTaskbar && config.MonitorItems.Count(m=>m.VisibleInTaskbar)==1,"One metric");
+    Click("全选"); form.CommitDraft();
+    Check(config.MonitorItems.Count(m=>m.VisibleInTaskbar)==32,"No eight-slot limit");
+    Click("调整排列"); Snap("order-all");
+    Click("任务栏"); Click("恢复默认"); form.CommitDraft();
+    Click("浮窗"); Snap("hover-settings");
     Click("全选"); form.CommitDraft();
     Check(config.DeepClone().HoverKeys.SequenceEqual(MetricCatalog.All),"All selections survive serialization");
     Check(config.HoverKeys.Length==32 && config.MonitorItems.Count(m=>m.VisibleInTaskbar)==8,"Independent lists");
-    Click("清空"); Click("电池功耗"); Click("实时帧率"); form.CommitDraft();
+    Click("清空"); form.CommitDraft();
+    Check(!config.TaskbarHoverShowAll && config.HoverKeys.Length==0,"Empty hover hides popup");
+    Click("电池功耗"); Click("实时帧率"); form.CommitDraft();
     Check(config.HoverKeys.SequenceEqual(["BAT.Power","FPS"]) && config.IsAnyEnabled("BAT"),"Hover-only sensors requested");
     Click("同任务栏"); form.CommitDraft();
     Check(config.HoverKeys.SequenceEqual(DialStrip.Keys),"Copy taskbar");
-    Click("默认十项"); form.CommitDraft();
+    Click("恢复默认"); form.CommitDraft();
     Check(config.HoverKeys.SequenceEqual(MetricCatalog.DefaultHover),"Restore ten metrics");
-    Click("传感器"); Click("风扇与温度"); Snap("fans");
-    Click("显示");
+    Click("传感器"); Click("风扇与温度"); Snap("fans"); Click("主要设备");
     Click("核显补充读取");
-    Check(config.UseIntegratedGpuFallback,"Closing settings must discard edits");
+    Check(config.UseIntegratedGpuFallback,"Draft ignores unsaved edits");
     Click("核显补充读取");
-    Click("刷新间隔 2 秒");
-    Click("传感器"); Click("外观"); Click("显示");
+    Click("常规"); Click("刷新间隔 2 秒");
+    Click("任务栏"); Click("调整排列"); Snap("order");
     var first=ButtonNamed("CPU 温度");
     var third=ButtonNamed("GPU 使用率");
     var release=new MouseEventArgs(MouseButtons.Left,1,third.Left-first.Left+10,10,0);
@@ -130,9 +141,6 @@ using (var form=new LiteMonitor.src.UI.SettingsForm(config,null,null!))
     form.CommitDraft();
     Check(items[2].TaskbarSortIndex==1 && items[0].TaskbarSortIndex==3,"Card swap uses column-major order");
     Check(config.RefreshMs==2000,"Refresh interval survives tab switches");
-    Click("GPU 使用率"); Click("GPU 温度");
-    form.CommitDraft();
-    Check(config.MonitorItems.Count(i=>i.VisibleInTaskbar)==8 && !items[2].VisibleInTaskbar,"Replacement keeps eight slots");
     Check(config.UseIntegratedGpuFallback,"Device-specific sensor preference preserved");
     form.Fit(192,new Rectangle(0,0,1280,720));
     Check(form.Width<=1280 && form.Height<=720,"Settings stay on screen");
@@ -153,6 +161,19 @@ var all=MetricCatalog.All.Select(k=>Sample(k,MetricUtils.GetType(k) switch {
     MetricType.DataSpeed=>128*1048576, MetricType.DataSize=>3.25f*1073741824,
     MetricType.Voltage=>1.2f,MetricType.Current=>1.65f,_=>45.9f})).ToArray();
 Check(MetricUtils.GetUnitStr("GPU.VRAM",50,MetricUtils.UnitContext.Panel)=="%","Unknown VRAM capacity stays a percentage");
+for (int n=1;n<=all.Length;n++)
+{
+    var cols=all.Take(n).Chunk(2).Select(x=>new Column {Top=x[0],Bottom=x.ElementAtOrDefault(1)}).ToList();
+    Check(DialStrip.Matches(cols),"All counts have a renderer");
+    int height=80;
+    int w=DialStrip.Layout(cols,height,1800);
+    Check(w==Math.Min(1800,160*((n+1)/2)) && cols[^1].Bounds.Right==w,"Variable width");
+    Check(cols.All(c=>c.Bounds.Width>0 && (c.Bottom!=null || c.BoundsTop==c.Bounds)),"Odd tail hit target");
+    using var bitmap=new Bitmap(w,height);
+    using(var g=Graphics.FromImage(bitmap)) DialStrip.Paint(g,cols,bitmap.Size);
+    if(n is 1 or 7 or 11 or 32) bitmap.Save(Path.Combine(output,$"items-{n}.png"),ImageFormat.Png);
+}
+Console.WriteLine("PASS: 1–32 taskbar counts, odd tails, overflow, clear, reorder and independent hover");
 int page=0;
 foreach(var eight in all.Chunk(8))
 {

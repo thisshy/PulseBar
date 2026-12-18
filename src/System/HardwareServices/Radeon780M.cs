@@ -46,6 +46,7 @@ internal sealed class Radeon780M
         if (processor == null || !processor.Name.Contains("8845H", StringComparison.OrdinalIgnoreCase)) return null;
         try
         {
+            if (key=="GPU.Clock") return WindowsMetric(true);
             if (!ReferenceEquals(cpu, processor)) Bind(processor);
             if (Environment.TickCount64 >= nextSample)
             {
@@ -66,7 +67,7 @@ internal sealed class Radeon780M
             PowerEstimated = watts.HasValue;
             return watts;
         }
-        return temperature ?? WindowsTemperature();
+        return temperature ?? WindowsMetric(false);
     }
 
     private void Sample(ReadOnlySpan<float> pm)
@@ -101,22 +102,47 @@ internal sealed class Radeon780M
     [DllImport("gdi32.dll")] private static extern int D3DKMTQueryAdapterInfo(ref Query q);
     [DllImport("gdi32.dll")] private static extern int D3DKMTCloseAdapter(ref uint handle);
 
-    private static float? WindowsTemperature()
+    // WDDM NODE_PERFDATA on this AMD driver reports the graphics engine in MHz.
+    // Other drivers may provide the documented Hz instead. Reject unknown scales.
+    internal static float? ClockMHz(long raw) => raw switch
+    {
+        >= 50 and <= 4000 => raw,
+        >= 50_000_000 and <= 4_000_000_000 => raw/1_000_000f,
+        _ => null
+    };
+
+    private static float? WindowsMetric(bool clock)
     {
         foreach (var screen in Screen.AllScreens)
         {
             var a = new Adapter { Name = screen.DeviceName };
             if (D3DKMTOpenAdapterFromGdiDisplayName(ref a) != 0) continue;
-            var q = new Query { Handle = a.Handle, Type = 62, Size = 64, Buffer = Marshal.AllocHGlobal(64) };
+            var q = new Query { Handle=a.Handle, Type=31, Size=28, Buffer=Marshal.AllocHGlobal(64) };
             try
             {
-                Marshal.Copy(new byte[64], 0, q.Buffer, 64);
-                if (D3DKMTQueryAdapterInfo(ref q) != 0) continue;
-                float t = Marshal.ReadInt32(q.Buffer, 56) / 10f;
-                if (t is > 0 and <= 115) return t;
+                // Only query the integrated adapter, never a virtual or discrete display.
+                Marshal.Copy(Empty,0,q.Buffer,64);
+                if (D3DKMTQueryAdapterInfo(ref q)!=0 || Marshal.ReadInt32(q.Buffer,4)!=0x1002 ||
+                    Marshal.ReadInt32(q.Buffer,8)!=0x1900) continue;
+                q.Type=clock ? 61u : 62u;
+                q.Size=64;
+                Marshal.Copy(Empty,0,q.Buffer,64);
+                int rc=D3DKMTQueryAdapterInfo(ref q);
+                if (clock && rc==unchecked((int)0xC000000D))
+                {
+                    // The older node structure stops before the trailing reserved field.
+                    q.Size=56;
+                    Marshal.Copy(Empty,0,q.Buffer,64);
+                    rc=D3DKMTQueryAdapterInfo(ref q);
+                }
+                if (rc!=0) continue;
+                if (clock) return ClockMHz(Marshal.ReadInt64(q.Buffer,8));
+                float t=Marshal.ReadInt32(q.Buffer,56)/10f;
+                if (t is > 0 and <=115) return t;
             }
             finally { Marshal.FreeHGlobal(q.Buffer); D3DKMTCloseAdapter(ref a.Handle); }
         }
         return null;
     }
+    private static readonly byte[] Empty = new byte[64];
 }

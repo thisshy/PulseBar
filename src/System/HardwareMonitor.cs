@@ -49,6 +49,7 @@ namespace LiteMonitor.src.SystemServices
         #region Public Properties
         // [新增] 允许 UI 层访问原始硬件树（用于硬件信息面板）
         public IComputer ComputerInstance => _computer;
+        internal string? SensorName(string key) => _valueProvider.SensorName(key);
         public object SyncLock => _lock;
         #endregion
 
