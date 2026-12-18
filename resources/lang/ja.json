@@ -1,5 +1,5 @@
 {
-  "Title": "⚡️LiteMonitor",
+  "Title": "PulseBar",
   "Groups": {
     "DASH": "ℹ️ダッシュボード",
     "CPU": "💻CPU",
@@ -213,6 +213,8 @@
     "SystemSettings": "一般設定",
     "Language": "言語 / Language",
     "AutoStart": "自動起動",
+    "DialStrip": "Dial strip (default eight metrics)",
+    "GpuFallback": "Integrated GPU sensor fallback",
     "AutoCheckUpdate": "自動更新確認",
     "HideTrayIcon": "トレイ非表示",
 

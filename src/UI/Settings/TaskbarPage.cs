@@ -114,6 +114,8 @@ namespace LiteMonitor.src.UI.SettingsPage
             _styleCombo = combo; 
             _styleCombo.Enabled = !(Config?.TaskbarCustomLayout ?? false);
 
+            group.AddToggle(this, "Menu.DialStrip", () => Config?.EnableDialStrip ?? true,
+                v => { if (Config != null) Config.EnableDialStrip = v; });
             group.AddToggle(this, "Menu.TaskbarSingleLine", () => Config?.TaskbarSingleLine ?? false, v => { if(Config!=null) Config.TaskbarSingleLine = v; });
             group.AddToggle(this, "Menu.TaskbarHoverShowAll", () => Config?.TaskbarHoverShowAll ?? false, v => { if (Config != null) Config.TaskbarHoverShowAll = v; });
             group.AddToggle(this, "Menu.ClickThrough", () => Config?.TaskbarClickThrough ?? false, v => { if(Config!=null) Config.TaskbarClickThrough = v; });
@@ -250,7 +252,7 @@ namespace LiteMonitor.src.UI.SettingsPage
                         string hex = $"#{c.R:X2}{c.G:X2}{c.B:X2}";
                         tbResult.Inner.Text = hex;
                         f.Close();
-                        if (MessageBox.Show(string.Format("{0} {1}?", LanguageManager.T("Menu.ScreenColorPickerTip"), hex), "LiteMonitor", MessageBoxButtons.YesNo) == DialogResult.Yes)
+                        if (MessageBox.Show(string.Format("{0} {1}?", LanguageManager.T("Menu.ScreenColorPickerTip"), hex), "PulseBar", MessageBoxButtons.YesNo) == DialogResult.Yes)
                         {
                             if (Config != null) Config.TaskbarColorBg = hex;
                             foreach (var control in _customColorInputs)

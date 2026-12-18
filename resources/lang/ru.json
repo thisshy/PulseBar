@@ -1,5 +1,5 @@
 {
-  "Title": "⚡️LiteMonitor",
+  "Title": "PulseBar",
   "Groups": {
     "DASH": "ℹ️Дашборд",
     "CPU": "💻CPU",
@@ -212,6 +212,8 @@
     "SystemSettings": "Общее",
     "Language": "Язык",
     "AutoStart": "Автозапуск",
+    "DialStrip": "Dial strip (default eight metrics)",
+    "GpuFallback": "Integrated GPU sensor fallback",
     "AutoCheckUpdate": "Авто-проверка",
     "HideTrayIcon": "Без иконки",
 

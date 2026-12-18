@@ -13,7 +13,7 @@ public static class UpdateChecker
     public static Task CheckAsync(bool showMessage = false)
     {
         if (showMessage)
-            MessageBox.Show($"LiteMonitor {GetCurrentVersion()}\n私有定制版，更新由 thisshy/LiteMonitor-780M 维护。\nGPWR 前的 ≈ 表示核显功耗估算值。", "LiteMonitor");
+            MessageBox.Show($"PulseBar {GetCurrentVersion()}\n由 thisshy/PulseBar 维护。\n功耗前的 ≈ 表示估算值。", "PulseBar");
         return Task.CompletedTask;
     }
 

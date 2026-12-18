@@ -53,6 +53,11 @@ namespace LiteMonitor
         public int Build(List<Column> cols, int taskbarHeight = 32)
         {
             if (cols == null || cols.Count == 0) return 0;
+            if (_mode == LayoutMode.Taskbar && _settings.EnableDialStrip && DialStrip.Matches(cols))
+            {
+                PanelWidth = DialStrip.Layout(cols, taskbarHeight);
+                return taskbarHeight;
+            }
             
             var s = _settings.GetStyle();
             int pad = _padding;

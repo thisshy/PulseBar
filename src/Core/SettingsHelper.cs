@@ -37,6 +37,12 @@ namespace LiteMonitor
             if (s.MonitorItems == null || s.MonitorItems.Count == 0)
             {
                 s.InitDefaultItems();
+                foreach (var metric in s.MonitorItems)
+                {
+                    int slot = Array.IndexOf(DialStrip.Keys, metric.Key);
+                    metric.VisibleInTaskbar = slot >= 0;
+                    if (slot >= 0) metric.TaskbarSortIndex = slot + 1;
+                }
                 // Ensure TaskbarSortIndex has initial value
                 foreach (var item in s.MonitorItems)
                 {

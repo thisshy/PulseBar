@@ -244,7 +244,10 @@ namespace LiteMonitor
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            TaskbarRenderer.Render(g, _cols, _bizHelper.LastIsLightTheme);
+            if (_cfg.EnableDialStrip && !_bizHelper.IsVertical() && DialStrip.Matches(_cols))
+                DialStrip.Paint(g, _cols, ClientSize);
+            else
+                TaskbarRenderer.Render(g, _cols, _bizHelper.LastIsLightTheme);
         }
 
         protected override CreateParams CreateParams

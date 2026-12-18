@@ -1,5 +1,5 @@
 {
-  "Title": "⚡️LiteMonitor",
+  "Title": "PulseBar",
   "Groups": {
     "DASH": "ℹ️Tableau de bord",
     "CPU": "💻CPU",
@@ -213,6 +213,8 @@
     "SystemSettings": "Général",
     "Language": "Langue",
     "AutoStart": "Démarrage",
+    "DialStrip": "Dial strip (default eight metrics)",
+    "GpuFallback": "Integrated GPU sensor fallback",
     "AutoCheckUpdate": "Vérif. auto",
     "HideTrayIcon": "Cacher Tray",
 

@@ -144,9 +144,9 @@ namespace LiteMonitor.src.SystemServices
                     {
                         _runtimeLegacyPawnIOPromptShown = true;
                         ShowMessageBox(IsChinese
-                                ? "检测到 PawnIO 驱动版本过旧，当前运行状态下不会卸载驱动。\n请重启 LiteMonitor，并在启动时完成驱动升级。"
-                                : "An older PawnIO driver was detected. LiteMonitor will not uninstall the driver while running.\nPlease restart LiteMonitor and complete the driver update during startup.",
-                            IsChinese ? "需要重启软件" : "Restart LiteMonitor Required",
+                                ? "检测到 PawnIO 驱动版本过旧，当前运行状态下不会卸载驱动。\n请重启 PulseBar，并在启动时完成驱动升级。"
+                                : "An older PawnIO driver was detected. PulseBar will not uninstall the driver while running.\nPlease restart PulseBar and complete the driver update during startup.",
+                            IsChinese ? "需要重启软件" : "Restart PulseBar Required",
                             MessageBoxIcon.Information);
                     }
 
@@ -203,7 +203,7 @@ namespace LiteMonitor.src.SystemServices
                 Title = IsChinese ? "检测到缺失FPS组件" : "FPS Monitor Component Missing",
                 Description = IsChinese 
                     ? "您开启了FPS监控，但检测到 FPS 监控组件缺失。\n需要安装该组件来支持 FPS 帧率显示功能。\n点击“立即安装”自动获取并安装。"
-                    : "FPS Monitor Component Missing.\nLiteMonitor needs to download an additional component to support FPS monitoring.\nClick 'Install' to proceed.",
+                    : "FPS Monitor Component Missing.\nPulseBar needs to download an additional component to support FPS monitoring.\nClick 'Install' to proceed.",
                 Urls = _presentMonUrls,
                 SavePath = targetPath,
                 ActionButtonText = "Install",
@@ -229,7 +229,7 @@ namespace LiteMonitor.src.SystemServices
         /// </summary>
         private async Task<bool> InstallDriverPackage(bool needFPS, PawnIOCheckResult pawnIOCheck, DriverInstallMode mode)
         {
-            string tempZip = Path.Combine(Path.GetTempPath(), $"LiteMonitor_Drivers_{Guid.NewGuid()}.zip");
+            string tempZip = Path.Combine(Path.GetTempPath(), $"PulseBar_Drivers_{Guid.NewGuid()}.zip");
             string targetDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "resources");
             
             try 
@@ -357,8 +357,8 @@ namespace LiteMonitor.src.SystemServices
                 if (uninstallResult != DriverOperationResult.Success)
                 {
                     ShowMessageBox(IsChinese
-                            ? "旧版 PawnIO 驱动自动卸载失败，本次不会继续安装新版驱动。\n请重启电脑后再打开 LiteMonitor 重试。"
-                            : "Failed to uninstall the old PawnIO driver. The new driver will not be installed now.\nPlease restart Windows and open LiteMonitor again.",
+                            ? "旧版 PawnIO 驱动自动卸载失败，本次不会继续安装新版驱动。\n请重启电脑后再打开 PulseBar 重试。"
+                            : "Failed to uninstall the old PawnIO driver. The new driver will not be installed now.\nPlease restart Windows and open PulseBar again.",
                         IsChinese ? "驱动更新失败" : "Driver Update Failed",
                         MessageBoxIcon.Warning);
                     return false;
@@ -413,9 +413,9 @@ namespace LiteMonitor.src.SystemServices
                 else
                 {
                     ShowMessageBox(IsChinese
-                            ? "检测到旧版 PawnIO 驱动仍存在，当前运行状态下无法覆盖升级。\n请重启软件，让 LiteMonitor 在启动前完成驱动升级。"
-                            : "An older PawnIO driver already exists and cannot be upgraded while LiteMonitor is running.\nPlease restart LiteMonitor so the driver can be updated before hardware monitoring starts.",
-                        IsChinese ? "需要重新启动软件" : "Restart LiteMonitor Required",
+                            ? "检测到旧版 PawnIO 驱动仍存在，当前运行状态下无法覆盖升级。\n请重启软件，让 PulseBar 在启动前完成驱动升级。"
+                            : "An older PawnIO driver already exists and cannot be upgraded while PulseBar is running.\nPlease restart PulseBar so the driver can be updated before hardware monitoring starts.",
+                        IsChinese ? "需要重新启动软件" : "Restart PulseBar Required",
                         MessageBoxIcon.Warning);
                 }
 
@@ -428,8 +428,8 @@ namespace LiteMonitor.src.SystemServices
                 {
                     _shouldExitAfterDriverOperation = true;
                     ShowMessageBox(IsChinese
-                            ? "旧版 PawnIO 驱动已卸载，但新版驱动安装失败。\n请重启电脑后再打开 LiteMonitor 重试。"
-                            : "The old PawnIO driver was uninstalled, but the new driver installation failed.\nPlease restart Windows and open LiteMonitor again.",
+                            ? "旧版 PawnIO 驱动已卸载，但新版驱动安装失败。\n请重启电脑后再打开 PulseBar 重试。"
+                            : "The old PawnIO driver was uninstalled, but the new driver installation failed.\nPlease restart Windows and open PulseBar again.",
                         IsChinese ? "驱动更新未完成" : "Driver Update Incomplete",
                         MessageBoxIcon.Warning);
                     return false;
@@ -635,7 +635,7 @@ namespace LiteMonitor.src.SystemServices
 
             return IsChinese
                 ? "电脑缺失CPU的PawnIO驱动\n软件将无法获取CPU的温度/频率/功耗等数据 \n点击“立即安装”自动获取并安装（约3MB）\n\n安装完成后即可自动恢复CPU监控等功能。"
-                : "LiteMonitor needs to install the driver to monitor CPU temperature, frequency, and power consumption.\nClick 'Install' to install.";
+                : "PulseBar needs to install the driver to monitor CPU temperature, frequency, and power consumption.\nClick 'Install' to install.";
         }
 
         private string GetPawnIOVersionLabel(PawnIOCheckResult check)
@@ -744,8 +744,8 @@ namespace LiteMonitor.src.SystemServices
         private void ShowPawnIORestartRequiredMessage(string description)
         {
             ShowMessageBox(description + (IsChinese
-                    ? "\n请重启电脑后再打开 LiteMonitor。"
-                    : "\nPlease restart Windows before opening LiteMonitor again."),
+                    ? "\n请重启电脑后再打开 PulseBar。"
+                    : "\nPlease restart Windows before opening PulseBar again."),
                 IsChinese ? "需要重启" : "Restart Required",
                 MessageBoxIcon.Information);
         }

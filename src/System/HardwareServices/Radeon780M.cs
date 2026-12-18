@@ -17,7 +17,7 @@ internal sealed class Radeon780M
     private long nextSample;
     private float? temperature, watts;
     private readonly Queue<float> residuals = new();
-    internal static bool PowerEstimated { get; private set; }
+    internal static bool PowerEstimated { get; set; }
 
     private static object? Field(object instance, string name) =>
         instance.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(instance);
@@ -43,7 +43,7 @@ internal sealed class Radeon780M
         if (gpu?.HardwareType != HardwareType.GpuAmd ||
             !gpu.Name.Contains("780M", StringComparison.OrdinalIgnoreCase)) return null;
         var processor = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu);
-        if (processor == null) return null;
+        if (processor == null || !processor.Name.Contains("8845H", StringComparison.OrdinalIgnoreCase)) return null;
         try
         {
             if (!ReferenceEquals(cpu, processor)) Bind(processor);

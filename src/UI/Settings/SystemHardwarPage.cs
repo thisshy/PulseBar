@@ -232,7 +232,8 @@ namespace LiteMonitor.src.UI.SettingsPage
             );
 
             group.AddToggle(this, "Menu.AutoStart", () => Config?.AutoStart ?? false, v => { if(Config!=null) Config.AutoStart = v; });
-            // Private builds are updated from the personal repository only.
+            group.AddToggle(this, "Menu.GpuFallback", () => Config?.UseIntegratedGpuFallback ?? false,
+                v => { if (Config != null) Config.UseIntegratedGpuFallback = v; });
 
             var chkTray = group.AddToggle(this, "Menu.HideTrayIcon", 
                 () => Config?.HideTrayIcon ?? false, 

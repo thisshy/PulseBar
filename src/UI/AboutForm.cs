@@ -17,14 +17,15 @@ namespace LiteMonitor
             bool isZh = LanguageManager.CurrentLang == "zh";
 
             string strTitle = LanguageManager.T("Menu.About");
-            string strDesc = isZh ? "一款开源的轻量级硬件监控软件。\n© 2025 Diorser / LiteMonitor Project" 
-                                  : "A lightweight desktop hardware monitor.\n© 2025 Diorser / LiteMonitor Project";
-            string strWebPrefix = isZh ? "官网" : "Website";
+            string strDesc = isZh ? "桌面与任务栏硬件监控\nthisshy · PulseBar"
+                                  : "Desktop and taskbar monitoring\nthisshy · PulseBar";
+            string strWebPrefix = isZh ? "第三方许可" : "Third-party notices";
             string strUpdate = LanguageManager.T("Menu.CheckUpdate");
             string strClose = LanguageManager.T("Menu.OK");
             string strBug = LanguageManager.T("Menu.Feedback");
 
             // === 基础外观 ===
+            Icon = Properties.Resources.AppIcon;
             Text = strTitle;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterScreen;   // ✅ 居中在屏幕（不会被主窗体挡住）
@@ -43,7 +44,7 @@ namespace LiteMonitor
             // === 标题 ===
             var lblTitle = new Label
             {
-                Text = "⚡️LiteMonitor",
+                Text = "PulseBar",
                 Font = new Font(theme.Font.Family, 14, FontStyle.Bold),
                 ForeColor = ThemeManager.ParseColor(theme.Color.TextTitle),
                 AutoSize = true,
@@ -79,7 +80,7 @@ namespace LiteMonitor
             // === 官网链接 ===
             var websiteLink = new LinkLabel
             {
-                Text = $"{strWebPrefix}: LiteMonitor.cn",
+                Text = strWebPrefix,
                 LinkColor = Color.SkyBlue,
                 ActiveLinkColor = Color.LightSkyBlue,
                 VisitedLinkColor = Color.DeepSkyBlue,
@@ -90,7 +91,7 @@ namespace LiteMonitor
             {
                 try
                 {
-                    Process.Start(new ProcessStartInfo("https://LiteMonitor.cn")
+                    Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.md"))
                     { UseShellExecute = true });
                 }
                 catch { }
@@ -99,7 +100,7 @@ namespace LiteMonitor
             // === GitHub 链接 ===
             var githubLink = new LinkLabel
             {
-                Text = "GitHub: github.com/thisshy/LiteMonitor-780M",
+                Text = "GitHub: github.com/thisshy/PulseBar",
                 LinkColor = Color.SkyBlue,
                 ActiveLinkColor = Color.LightSkyBlue,
                 VisitedLinkColor = Color.DeepSkyBlue,
@@ -110,7 +111,7 @@ namespace LiteMonitor
             {
                 try
                 {
-                    Process.Start(new ProcessStartInfo("https://github.com/thisshy/LiteMonitor-780M")
+                    Process.Start(new ProcessStartInfo("https://github.com/thisshy/PulseBar")
                     { UseShellExecute = true });
                 }
                 catch { }
@@ -135,7 +136,7 @@ namespace LiteMonitor
             {
                 try
                 {
-                    Process.Start(new ProcessStartInfo("https://github.com/thisshy/LiteMonitor-780M/issues")
+                    Process.Start(new ProcessStartInfo("https://github.com/thisshy/PulseBar/issues")
                     { UseShellExecute = true });
                 }
                 catch { }

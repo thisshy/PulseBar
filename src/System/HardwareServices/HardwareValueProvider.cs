@@ -293,12 +293,19 @@ namespace LiteMonitor.src.SystemServices
                 {
                     case "GPU.Temp":
                     case "GPU.Power":
-                        result = _radeon.Get(key, _computer, _sensorMap.CachedGpu);
+                        // Keep native readings on every machine, including a genuine zero watt idle sample.
+                        if (_manualSensorCache.TryGetValue(key, out var nativeGpu) &&
+                            nativeGpu.Value is float sample && float.IsFinite(sample) && sample >= 0)
+                            result = sample;
                         if (key == "GPU.Power")
                         {
+                            Radeon780M.PowerEstimated = false;
                             result ??= _componentProcessor.GetCompositeValue(key, _manualSensorCache);
-                            if (result.HasValue) _cfg.UpdateMaxRecord(key, result.Value);
                         }
+                        if (_cfg.UseIntegratedGpuFallback && !result.HasValue)
+                            result = _radeon.Get(key, _computer, _sensorMap.CachedGpu);
+                        if (key == "GPU.Power" && result.HasValue)
+                            _cfg.UpdateMaxRecord(key, result.Value);
                         break;
 
                     // 1. CPU.Load

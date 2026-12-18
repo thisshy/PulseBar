@@ -1,5 +1,5 @@
 {
-  "Title": "⚡️LiteMonitor",
+  "Title": "PulseBar",
   "Groups": {
     "DASH": "ℹ️儀表板",
     "CPU": "💻CPU",
@@ -78,7 +78,7 @@
   "Menu": {
         "__Comment_Global__": "--- 全域/按鈕/右鍵選單 ---",
         "SettingsPanel": "設定面板",
-        "About": "關於 LiteMonitor",
+        "About": "關於 PulseBar",
         "Exit": "退出",
         "OK": "確定",
         "Cancel": "取消",
@@ -210,6 +210,8 @@
     "SystemSettings": "系統設定",
     "Language": "語言/Language",
     "AutoStart": "開機啟動",
+    "DialStrip": "仪表环（默认八项双行）",
+    "GpuFallback": "核显传感器补充读取",
     "AutoCheckUpdate": "自動檢查更新",
     "HideTrayIcon": "隱藏托盤圖示",
 

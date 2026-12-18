@@ -131,7 +131,7 @@ namespace LiteMonitor
                 if (cfg.WebServerEnabled)
                 {
                     string msg = LanguageManager.T("Menu.WebServerTip");
-                    if (MessageBox.Show(msg, "LiteMonitor", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK)
+                    if (MessageBox.Show(msg, "PulseBar", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK)
                     {
                         itemWebOpen.PerformClick();
                     }
@@ -597,11 +597,11 @@ namespace LiteMonitor
             moreRoot.DropDownItems.Add(itemCheckUpdate);
 
             var itemFeedback = new ToolStripMenuItem(LanguageManager.T("Menu.Feedback"));
-            itemFeedback.Click += (_, __) => SystemActions.OpenUrl("https://github.com/thisshy/LiteMonitor-780M/issues");
+            itemFeedback.Click += (_, __) => SystemActions.OpenUrl("https://github.com/thisshy/PulseBar/issues");
             moreRoot.DropDownItems.Add(itemFeedback);
 
             var itemChangelog = new ToolStripMenuItem(LanguageManager.T("Menu.Changelog"));
-            itemChangelog.Click += (_, __) => SystemActions.OpenUrl("https://github.com/thisshy/LiteMonitor-780M/releases");
+            itemChangelog.Click += (_, __) => SystemActions.OpenUrl("https://github.com/thisshy/PulseBar/releases");
             moreRoot.DropDownItems.Add(itemChangelog);
 
             var itemAbout = new ToolStripMenuItem(LanguageManager.T("Menu.About"));

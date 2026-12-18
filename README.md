@@ -1,28 +1,50 @@
-# LiteMonitor 780M 个人版
+<p align="center"><img src="docs/icon.png" width="88" alt="PulseBar"></p>
 
-本仓库由 thisshy 独立维护。后续定制以本仓库的 `main` 分支为准。应用不访问原项目的更新服务，菜单中的“检查更新”显示本机版本和维护信息。
+<h1 align="center">PulseBar</h1>
+<p align="center">Windows 桌面与任务栏硬件监控</p>
+<p align="center"><a href="https://github.com/thisshy/PulseBar/releases/latest">下载 Windows x64 版</a> · <a href="README.en.md">English</a> · <a href="THIRD-PARTY-NOTICES.md">第三方许可</a></p>
 
-## 笔记本监控
+<p align="center"><img src="docs/taskbar.png" width="640" alt="深色仪表环主题，双行显示八项数据"></p>
 
-当前定制针对 Ryzen 7 8845H 搭配 Radeon 780M 的笔记本。沿用原有的指标键、两行布局、字号和用户配置。
+PulseBar 把处理器温度、显卡负载、功耗、内存、磁盘温度和实时网速放进 Windows 任务栏。工作时可以直接看读数，排查性能问题时可以打开历史曲线，回看负载和温度的变化。
 
-- **GPU** 显示 SMU 的 GFX 温度。读不到时尝试使用 Windows WDDM 的温度读数。
-- **GPWR** 前的 **≈** 表示估算瓦数。当前固件未公开独立的核显瓦数。程序取同一次采样的共享供电功率，减去八个 CPU 核的功率之和，将负差值截为零，取最近三次的中位数。短时负载、轻载和共享供电开销都会影响估算精度。历史记录中的 GPU.Power 同样按估算值理解。
-- **CPWR** 是整个处理器封装的功耗，已经包含核显，不能和 GPWR 相加。
-- 采样依赖现有 PawnIO 和 LibreHardwareMonitorLib 0.9.6。仅对版本为 `0x004C0009` 的 2816 字节 SMU 表使用这套偏移。Windows 接口的功耗百分比不作为瓦数。
+## 看懂仪表环
 
-维护入口在 [Radeon780M.cs](src/System/HardwareServices/Radeon780M.cs)。更换硬件、BIOS 或硬件库后先核对表版本、字段与 CPU 负载和核显负载的独立响应，再启用对应读数。定制版不会调整 CPU 或 GPU 的频率、电压或功耗限制。
+| 区域 | 上排 | 下排 |
+| --- | --- | --- |
+| 蓝色处理器 | CPU 温度，圆环按 0–100 °C 显示 | 处理器封装功耗 |
+| 紫色显卡 | GPU 使用率，圆环按 0–100% 显示 | 显卡功耗 |
+| 绿色存储 | 已用内存 | 磁盘温度 |
+| 橙色网络 | 上传速率 | 下载速率 |
 
-## 构建与更新
+<p align="center"><img src="docs/desktop.png" width="640" alt="直接读取显卡功耗的桌面示例"></p>
 
-Windows x64 需 .NET 8 Desktop Runtime，构建需要 .NET SDK。用 PowerShell 在仓库目录执行以下命令。
+以上为渲染示例。任务栏高度为 80 像素时面板宽 640 像素，其他高度按比例缩放。调整为单行、竖向或自选其他指标组合时，面板会切换到通用布局。可在任务栏设置中开关仪表环。
+
+## 开始使用
+
+1. 安装 Windows x64 版 [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)，将发布包完整解压到固定目录。
+2. 运行 `PulseBar.exe`。部分硬件传感器需要管理员权限及 PawnIO 驱动。
+3. 右键任务栏面板或托盘图标进入设置，选择监控项、主题和开机启动。
+
+**台式机和笔记本默认使用标准硬件传感器。** 如果温度和功耗都能正常显示，保持默认设置即可。部分集成显卡可在系统设置中开启“核显传感器补充读取”。程序会优先使用硬件库返回的有效读数，仅在读数缺失且适配器匹配时使用补充数据。
+
+功耗旁的 **≈** 表示估算值。集成显卡和 CPU 可能共用供电，封装功耗通常已包含核显，两个瓦数不能直接相加。无可用读数时仪表环显示横线。
+
+## 升级与配置
+
+本项目由 [thisshy/PulseBar](https://github.com/thisshy/PulseBar) 的 `main` 分支维护。程序不自动检查外部软件更新。升级前退出程序，保留 `settings.json`、`HardwareHistory.json`、`TrafficHistory.json`、自定义主题和插件。每台设备独立保存配置，发布包不会携带个人数据。
+
+## 开发
+
+使用 Windows、.NET SDK 和 PowerShell。在仓库根目录运行以下命令。
 
 ```powershell
-dotnet publish LiteMonitor.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ./bin/personal
+dotnet run --project tests/PulseBar.Checks.csproj -c Release -- ./bin/checks
+dotnet publish PulseBar.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ./bin/release
 ```
 
-已有安装可先退出应用并备份程序和配置，再从本仓库的 Release 包中替换 `LiteMonitor.exe`。保留原有资源、配置、自启任务与历史文件。管理员模式运行以读取传感器。配置、历史、日志和本机备份均不入库。
-
-## 来源
-
-基于 Diorser / LiteMonitor v1.3.6，原始提交 `6a1b8d337db027f027f98b683a76f6263d626dc3`。原项目声明使用 MIT License。保留[原作者说明](README.original.md)及原始版权信息。
+- [任务栏仪表绘制](src/UI/DialStrip.cs)
+- [指标读取和传感器选择](src/System/HardwareServices/HardwareValueProvider.cs)
+- [界面与默认配置测试](tests/Program.cs)
+- [第三方软件和许可声明](THIRD-PARTY-NOTICES.md)

@@ -64,7 +64,7 @@ namespace LiteMonitor.src.SystemServices
         // ★★★ [新增] 排除进程列表，减少字符串比较开销 ★★★
         private static readonly HashSet<string> ExcludedProcesses = new(StringComparer.OrdinalIgnoreCase) 
         { 
-            "LiteMonitor", "LiteMonitorFPS", "PresentMon", "Unknown" 
+            "PulseBar", "LiteMonitorFPS", "PresentMon", "Unknown"
         };
         
         // 锁定机制变量，用于实现粘性锁定逻辑
