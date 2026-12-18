@@ -246,25 +246,16 @@ namespace LiteMonitor.src.UI.Helpers
         // =================================================================
         // 交互动作
         // =================================================================
-        public async void HandleDoubleClick(MainForm mainForm, UIController ui)
+        public void HandleDoubleClick(MainForm mainForm, UIController ui)
         {
             switch (_cfg.TaskbarDoubleClickAction)
             {
-                case 1: try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("taskmgr") { UseShellExecute = true }); } catch { } break;
+                case 1: MenuManager.ShowHistory(_cfg); break;
                 case 2: 
                     foreach (Form f in Application.OpenForms) { if (f is SettingsForm) { f.Activate(); return; } }
                     new SettingsForm(_cfg, ui, mainForm).Show(); 
                     break;
-                case 3: 
-                    foreach (Form f in Application.OpenForms) { if (f is TrafficHistoryForm) { f.Activate(); return; } }
-                    new TrafficHistoryForm(_cfg).Show(); 
-                    break;
-                case 4: 
-                    try { using (var form = new CleanMemoryForm()) await form.StartCleaningAsync(); } catch { } 
-                    break;
-                case 5:
-                    Core.Actions.WebActions.OpenWebMonitor(_cfg);
-                    break;
+                case 3: MenuManager.ShowTraffic(_cfg); break;
                 case 0: 
                 default:
                     if (mainForm.Visible) mainForm.HideMainWindow(); else mainForm.ShowMainWindow();

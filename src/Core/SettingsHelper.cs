@@ -77,6 +77,9 @@ namespace LiteMonitor
                 s.TaskbarPresetStyle = (Math.Abs(s.TaskbarFontSize - Settings.DEFAULT_TB_SIZE_REGULAR) < 0.1f) ? 0 : 1;
             }
 
+            // Keep saved choices for the three remaining actions and the default.
+            if (s.MainFormDoubleClickAction is < 0 or > 3) s.MainFormDoubleClickAction = 0;
+            if (s.TaskbarDoubleClickAction is < 0 or > 3) s.TaskbarDoubleClickAction = 0;
             s.InternAllStrings();
             
             return s;

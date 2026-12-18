@@ -14,6 +14,11 @@ Check(config.EnableDialStrip && !config.TaskbarSingleLine, "Default dial layout"
 var items = config.MonitorItems.Where(i => i.VisibleInTaskbar).OrderBy(i => i.TaskbarSortIndex).ToList();
 Check(items.Select(i => i.Key).SequenceEqual(DialStrip.Keys), "Default taskbar order");
 Settings.DetectedRamTotalGB = 32;
+using (var menu = MenuManager.Build(null!, config, null))
+{
+    var commands = menu.Items.OfType<ToolStripMenuItem>().ToArray();
+    Check(commands.Length == 4 && commands.All(i => !i.HasDropDownItems), "Four monitoring commands, no utility submenus");
+}
 var output = Directory.CreateDirectory(args[0]).FullName;
 void Render(string name, int height, bool estimated, params float?[] values)
 {

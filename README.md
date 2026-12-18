@@ -25,7 +25,7 @@ PulseBar 把处理器温度、显卡负载、功耗、内存、磁盘温度和�
 
 1. 安装 Windows x64 版 [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)，将发布包完整解压到固定目录。
 2. 运行 `PulseBar.exe`。部分硬件传感器需要管理员权限及 PawnIO 驱动。
-3. 右键任务栏面板或托盘图标进入设置，选择监控项、主题和开机启动。
+3. 右键任务栏面板或托盘图标，选择设置、监控历史、流量统计或退出。设置中可单独开关核显补充读取。
 
 **台式机和笔记本默认使用标准硬件传感器。** 如果温度和功耗都能正常显示，保持默认设置即可。部分集成显卡可在系统设置中开启“核显传感器补充读取”。程序会优先使用硬件库返回的有效读数，仅在读数缺失且适配器匹配时使用补充数据。
 
@@ -33,7 +33,7 @@ PulseBar 把处理器温度、显卡负载、功耗、内存、磁盘温度和�
 
 ## 升级与配置
 
-本项目由 [thisshy/PulseBar](https://github.com/thisshy/PulseBar) 的 `main` 分支维护。程序不自动检查外部软件更新。升级前退出程序，保留 `settings.json`、`HardwareHistory.json`、`TrafficHistory.json`、自定义主题和插件。每台设备独立保存配置，发布包不会携带个人数据。
+本项目由 [thisshy/PulseBar](https://github.com/thisshy/PulseBar) 的 `main` 分支维护。程序不自动检查外部软件更新。升级前退出程序，保留 `settings.json`、`HardwareHistory.json`、`TrafficHistory.json`和自定义主题。每台设备独立保存配置，发布包不会携带个人数据。
 
 ## 开发
 

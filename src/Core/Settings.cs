@@ -4,7 +4,6 @@ using System.Collections.Concurrent;
 using System.Drawing;
 using System.Text.Json.Serialization;
 using LiteMonitor.src.Core;
-using LiteMonitor.src.Plugins;
 namespace LiteMonitor
 {
     public class Settings
@@ -353,10 +352,5 @@ namespace LiteMonitor
         // 目标列表 (Scope="target")
         // 每个元素是一个 Dictionary，存储该目标的所有 target 参数
         public List<Dictionary<string, string>> Targets { get; set; } = new List<Dictionary<string, string>>();
-
-        // [Optimization] Runtime key cache to avoid redundant string generation in PluginExecutor
-        // Map: TargetIndex_OutputKey -> KeysBundle
-        [JsonIgnore] 
-        public ConcurrentDictionary<string, PluginOutputKeys> KeyCache { get; } = new ConcurrentDictionary<string, PluginOutputKeys>();
     }
 }

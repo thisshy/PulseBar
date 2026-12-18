@@ -240,8 +240,8 @@ namespace LiteMonitor.src.SystemServices
                     }
                 }
                 
-                // 任务错峰执行 (调用 SystemOptimizer)
-                SystemOptimizer.RunMaintenanceTasks(_secondsCounter);
+                // 保存监控记录
+                if (_secondsCounter % 60 == 5) TrafficLogger.Save();
                 
                 OnValuesUpdated?.Invoke();
             }
@@ -270,7 +270,6 @@ namespace LiteMonitor.src.SystemServices
             }
         }
 
-        public void CleanMemory(Action<int>? onProgress = null) => SystemOptimizer.CleanMemory(onProgress);
 
         public void Dispose()
         {
@@ -338,7 +337,6 @@ namespace LiteMonitor.src.SystemServices
 
                         // 优化 T1：启动后大扫除
                         GC.Collect(2, GCCollectionMode.Forced, true, true);
-                        SystemOptimizer.TrimWorkingSet();
                     });
                 }
                 catch (Exception ex)
@@ -424,8 +422,7 @@ namespace LiteMonitor.src.SystemServices
             bool useCounter = _cfg.UseWinPerCounters && _perfCounterManager.IsInitialized;
             
             // ★★★ [优化] 全量更新判断 ★★★
-            // 如果开启了 WebServer，则需要强制更新所有硬件，因为网页端可能会查看主界面未开启的项目
-            bool forceAll = _cfg.WebServerEnabled;
+            const bool forceAll = false;
 
             // 2. CPU: 总是需要 (因为 LHM 要读温度)
             bool needCpu = forceAll || _cfg.IsAnyEnabled("CPU");
@@ -500,7 +497,6 @@ namespace LiteMonitor.src.SystemServices
 
                 // 4. 优化 T1：重置后再次修剪内存
                 GC.Collect();
-                SystemOptimizer.TrimWorkingSet();
             }
             catch { }
         }
