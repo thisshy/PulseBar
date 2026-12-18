@@ -82,6 +82,7 @@ namespace LiteMonitor
             _winHelper.ApplyLayeredStyle(_bizHelper.TransparentKey, _cfg.TaskbarClickThrough);
             _bizHelper.CheckTheme(true);
 
+            _timer.Interval = Math.Max(_cfg.RefreshMs, 60);
             // 更新悬浮窗模式 (支持热切换)
             _tooltipHelper?.ReloadMode();
 

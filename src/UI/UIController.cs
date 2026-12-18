@@ -174,6 +174,7 @@ namespace LiteMonitor
             UIRenderer.Render(g, _groups, t);
         }
 
+        internal float?[] HoverValues { get; } = new float?[Settings.HoverKeys.Length];
         private bool _busy = false;
 
         private async void Tick()
@@ -230,6 +231,9 @@ namespace LiteMonitor
                 foreach (var col in _hxColsHorizontal) UpdateCol(col);
                 foreach (var col in _hxColsTaskbar) UpdateCol(col);
 
+                if (_cfg.ShowTaskbar && _cfg.TaskbarHoverShowAll)
+                    for (int i = 0; i < Settings.HoverKeys.Length; i++)
+                        HoverValues[i] = _mon.Get(Settings.HoverKeys[i]);
                 HardwareHistoryLogger.RecordSnapshot(_cfg, key => _mon.Get(key));
  
                 CheckTemperatureAlert();

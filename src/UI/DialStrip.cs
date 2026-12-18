@@ -9,6 +9,7 @@ internal static class DialStrip
 {
     internal static readonly string[] Keys =
         ["CPU.Temp", "CPU.Power", "GPU.Load", "GPU.Power", "MEM.Load", "DISK.Temp", "NET.Up", "NET.Down"];
+    internal static readonly string[] Options = [..Keys, "CPU.Load", "CPU.Clock", "GPU.Temp", "GPU.VRAM"];
     private static readonly int[] Edges = [0, 162, 324, 486, 640];
     private static readonly Color Ice = Color.FromArgb(122, 218, 253);
     private static readonly Color Lilac = Color.FromArgb(193, 165, 255);
@@ -21,7 +22,7 @@ internal static class DialStrip
     {
         if (cols.Count != 4) return false;
         for (int i = 0; i < cols.Count; i++)
-            if (cols[i].Top?.Key != Keys[i*2] || cols[i].Bottom?.Key != Keys[i*2+1])
+            if (!Options.Contains(cols[i].Top?.Key) || !Options.Contains(cols[i].Bottom?.Key))
                 return false;
         return true;
     }
@@ -59,10 +60,33 @@ internal static class DialStrip
             g.FillRectangle(bg, -1, -1, 642, 82);
             using var divider = new Pen(Color.FromArgb(39, Color.White));
             for (int j = 1; j <= 3; ++j) g.DrawLine(divider, Edges[j], 15, Edges[j], 65);
-            Gauge(g, cols[0], 0, Ice, false);
-            Gauge(g, cols[1], 162, Lilac, true);
-            MemoryAndDisk(g, cols[2]);
-            Network(g, cols[3]);
+            for (int i = 0; i < cols.Count; i++)
+            {
+                var col = cols[i];
+                int x = Edges[i];
+                var state = g.Save();
+                if (col.Top!.Key == "CPU.Temp" && col.Bottom!.Key == "CPU.Power")
+                    Gauge(g, col, x, Ice, false);
+                else if (col.Top.Key == "GPU.Load" && col.Bottom!.Key == "GPU.Power")
+                    Gauge(g, col, x, Lilac, true);
+                else if (col.Top.Key == "MEM.Load" && col.Bottom!.Key == "DISK.Temp")
+                {
+                    g.TranslateTransform(x-324,0);
+                    MemoryAndDisk(g, col);
+                }
+                else if (col.Top.Key == "NET.Up" && col.Bottom!.Key == "NET.Down")
+                {
+                    g.TranslateTransform(x-486,0);
+                    Network(g, col);
+                }
+                else
+                {
+                    // Separate labels keep swapped cards legible even when both values share a unit.
+                    Single(g,col.Top,x,23);
+                    Single(g,col.Bottom!,x,57);
+                }
+                g.Restore(state);
+            }
         }
         finally { g.Restore(saved); }
     }
@@ -99,6 +123,25 @@ internal static class DialStrip
         Text(g, value, left, y, anchor-left, px, White, StringAlignment.Far);
         if (hasData)
             Text(g, unit, anchor+3, y+2, unitWidth, unitSize, Unit, StringAlignment.Near);
+    }
+
+    private static void Single(Graphics g, MetricItem item, int x, int y)
+    {
+        bool zh = LanguageManager.CurrentLang.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
+        string label = item.Key switch
+        {
+            "MEM.Load" => zh ? "内存" : "RAM",
+            "DISK.Temp" => zh ? "磁盘" : "Disk",
+            "GPU.VRAM" => zh ? "显存" : "VRAM",
+            "NET.Up" => zh ? "上传" : "Up",
+            "NET.Down" => zh ? "下载" : "Down",
+            _ => item.Key.StartsWith("CPU") ? "CPU" : "GPU"
+        };
+        Text(g,label,x+9,y,39,16,src.UI.PanelArt.Accent(item.Key),StringAlignment.Near,
+            zh ? "Microsoft YaHei UI" : "Segoe UI");
+        bool net=item.Key.StartsWith("NET");
+        int anchor=x+(net ? 102 : 110);
+        Readout(g,item,x+49,anchor,y,22,15,net ? 44 : 36);
     }
 
     private static void Gauge(Graphics g, Column col, int x, Color tint, bool gpu)

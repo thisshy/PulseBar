@@ -461,6 +461,8 @@ namespace LiteMonitor
 
         public static bool IsAnyEnabled(this Settings settings, string keyPrefix)
         {
+            if (settings.ShowTaskbar && settings.TaskbarHoverShowAll &&
+                Settings.HoverKeys.Any(k => k.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase))) return true;
             return settings.MonitorItems.Any(x => x.Key.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase) && (x.VisibleInPanel || x.VisibleInTaskbar));
         }
 

@@ -91,6 +91,9 @@ namespace LiteMonitor
         // 任务栏行为配置
         public bool TaskbarClickThrough { get; set; } = false;     // 鼠标穿透
         public bool TaskbarSingleLine { get; set; } = false;// 单行显示
+        internal static readonly string[] HoverKeys = ["CPU.Load", "CPU.Temp", "CPU.Clock", "CPU.Power",
+            "GPU.Load", "MEM.Load", "DISK.Temp", "NET.Up", "NET.Down"];
+        public int HoverScalePercent { get; set; } = 100;
         public bool TaskbarHoverShowAll { get; set; } = true; // [新增] 悬浮显示所有监控项
         public int TaskbarManualOffset { get; set; } = 0;// 手动偏移量 (像素)
 
