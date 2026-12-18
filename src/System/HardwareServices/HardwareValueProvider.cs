@@ -11,6 +11,7 @@ namespace LiteMonitor.src.SystemServices
     public class HardwareValueProvider : IDisposable
     {
         private readonly Computer _computer;
+        private readonly Radeon780M _radeon = new();
         private readonly Settings _cfg;
         private readonly SensorMap _sensorMap;
         private readonly NetworkManager _networkManager;
@@ -290,6 +291,16 @@ namespace LiteMonitor.src.SystemServices
                 // ★★★ [终极优化] 使用 switch 替代 if-else 链，实现 O(1) 哈希跳转 ★★★
                 switch (key)
                 {
+                    case "GPU.Temp":
+                    case "GPU.Power":
+                        result = _radeon.Get(key, _computer, _sensorMap.CachedGpu);
+                        if (key == "GPU.Power")
+                        {
+                            result ??= _componentProcessor.GetCompositeValue(key, _manualSensorCache);
+                            if (result.HasValue) _cfg.UpdateMaxRecord(key, result.Value);
+                        }
+                        break;
+
                     // 1. CPU.Load
                     case "CPU.Load":
                         if (useCounter)

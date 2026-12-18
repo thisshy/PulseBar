@@ -139,6 +139,8 @@ namespace LiteMonitor.src.Core
             
             // 内存百分比、负载、温度、功耗等
 
+            if (key == "GPU.Power" && LiteMonitor.src.SystemServices.Radeon780M.PowerEstimated)
+                return "≈" + v.ToString(v < 9.95f ? "0.0" : "0");
             return FormatValueAdaptive(v, -1);
         }
 
