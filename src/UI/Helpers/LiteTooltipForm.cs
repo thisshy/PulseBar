@@ -5,10 +5,7 @@ namespace LiteMonitor.src.UI.Helpers;
 
 internal sealed class LiteTooltipForm : Form
 {
-    private static readonly string[] Names = ["CPU 使用率","CPU 温度","CPU 频率","CPU 功耗","GPU 使用率","内存占用","磁盘温度","上传","下载"];
-    private static readonly string[] English = ["CPU usage","CPU temp","CPU clock","CPU power","GPU usage","Memory","Disk temp","Upload","Download"];
-    private const int H = 426;
-    private float?[]? _data;
+    private MetricItem[]? _data;
     private Settings? _cfg;
 
     public LiteTooltipForm()
@@ -28,12 +25,13 @@ internal sealed class LiteTooltipForm : Form
         get { var cp = base.CreateParams; cp.ExStyle |= 0x08000000 | 0x80; return cp; }
     }
 
-    internal void SetData(float?[] data, Settings cfg, int dpi, Rectangle target, Point cursor)
+    internal void SetData(MetricItem[] data, Settings cfg, int dpi, Rectangle target, Point cursor)
     {
         _data = data;
         _cfg = cfg;
         var area = Screen.FromRectangle(target).WorkingArea;
-        const int w = 228;
+        var design=DesignSize(data);
+        int w=design.Width,H=design.Height;
         float scale = Math.Min(dpi/96f * Math.Clamp(cfg.HoverScalePercent,70,150)/100f,
             Math.Min((area.Width-16f)/w,(area.Height-16f)/H));
         var size = new Size((int)(w*scale),(int)(H*scale));
@@ -54,37 +52,74 @@ internal sealed class LiteTooltipForm : Form
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        if (_cfg != null && _data != null) Draw(e.Graphics, ClientSize, _cfg, _data, Environment.TickCount64);
+        if (_cfg != null && _data != null) Draw(e.Graphics, ClientSize, _cfg, _data);
     }
 
-    internal static void Draw(Graphics g, Size size, Settings cfg, float?[] data, long now)
+    internal static Size DesignSize(MetricItem[] data)
     {
-        const int w = 228;
+        int top = data.Length>0 && data[0].Key=="DASH.Uptime" ? 1 : 0;
+        int count = data.Length-top;
+        int cols = count>12 ? 2 : 1;
+        int width = data.Any(m=>m.Key is "DASH.IP" or "DASH.HOST" or "DASH.Time") ? 264 : 228;
+        return new(width*cols, (top==1 ? 63 : 12) + ((count+cols-1)/cols)*(cols==1 ? 39 : 34)+12);
+    }
+
+    internal static void Draw(Graphics g, Size size, Settings cfg, MetricItem[] data)
+    {
+        Size design=DesignSize(data);
+        int w=design.Width, h=design.Height;
         var saved = g.Save();
-        Prepare(g,size,w,H);
+        Prepare(g,size,w,h);
         Color main = Color.FromArgb(240,246,245), secondary = Color.FromArgb(165,184,183);
         Color green = Color.FromArgb(89,234,197);
-        Box(g,new(.5f,.5f,w-1,H-1),12,Color.FromArgb(22,29,30),Color.FromArgb(61,78,79));
+        Box(g,new(.5f,.5f,w-1,h-1),12,Color.FromArgb(22,29,30),Color.FromArgb(61,78,79));
         bool zh = cfg.Language.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
-        var time = TimeSpan.FromMilliseconds(now);
-        Symbol(g,"time",27,28,green);
-        Label(g,zh ? "已开机" : "Uptime",47,28,78,14,secondary);
-        string uptime = zh ? $"{time.Days} 天 {time.Hours} 时 {time.Minutes} 分" : $"{time.Days}d {time.Hours}h {time.Minutes}m";
-        Label(g,uptime,w-162,28,142,15,main,false,StringAlignment.Far);
         using var line = new Pen(Color.FromArgb(49,63,63));
-        foreach (int y in new[]{56,217,337}) g.DrawLine(line,19,y,w-19,y);
-        for (int i=0;i<Settings.HoverKeys.Length;i++)
+        int start=0;
+        if (data.Length>0 && data[0].Key=="DASH.Uptime")
         {
-            int y=82+37*i+(i>=4 ? 9 : 0)+(i>=7 ? 9 : 0);
-            var key = Settings.HoverKeys[i];
-            var v = data[i] is float value && float.IsFinite(value) ? data[i] : null;
-            bool warm = (i==1 && v>=60) || (i==6 && v>=50);
-            Label(g,(zh ? Names : English)[i],19,y,90,15,Color.FromArgb(218,230,229));
-            string number = v.HasValue ? MetricUtils.GetValueStr(key,v,false) : "—";
-            string unit = v.HasValue ? MetricUtils.GetUnitStr(key,v,MetricUtils.UnitContext.Panel).Trim() : "";
-            Label(g,number,w-116,y,56,18,warm ? Amber : i >= 7 ? Ice : main,true,StringAlignment.Far,true);
-            Label(g,unit,w-53,y+1,47,13,secondary,true,StringAlignment.Near,true);
+            Symbol(g,"time",27,28,green);
+            Label(g,zh ? "已开机" : "Uptime",47,28,65,14,secondary);
+            Label(g,TextValue(data[0]),106,28,w-124,15,main,false,StringAlignment.Far);
+            if (data.Length>1) g.DrawLine(line,17,56,w-17,56);
+            start=1;
+        }
+        int count=data.Length-start;
+        bool two=count>12;
+        int rows=two ? (count+1)/2 : count;
+        int width=two ? w/2 : w;
+        int step=two ? 34 : 39;
+        if (two) g.DrawLine(line,width,start==0 ? 16 : 67,width,h-16);
+        for (int i=0;i<count;i++)
+        {
+            int row=i%rows, x=(i/rows)*width;
+            int y=(start==0 ? 12 : 63)+step*row+step/2;
+            var item=data[i+start];
+            string key=item.Key;
+            if (row>0 && Section(key)!=Section(data[i+start-1].Key))
+                g.DrawLine(line,x+17,y-step/2,x+width-17,y-step/2);
+            string label=MetricCatalog.Name(key,zh);
+            Label(g,label,x+17,y,96,14.5f,Color.FromArgb(218,230,229));
+            if (key.StartsWith("DASH."))
+            {
+                Label(g,TextValue(item),x+94,y,width-109,14,main,false,StringAlignment.Far);
+                continue;
+            }
+            var v=item.Value is float value && float.IsFinite(value) ? item.Value : null;
+            bool warm=key.EndsWith(".Temp") && v>=(key=="DISK.Temp" ? 50 : 60);
+            string number=v.HasValue ? MetricUtils.GetValueStr(key,v,false) : "—";
+            string unit=v.HasValue ? MetricUtils.GetUnitStr(key,v,MetricUtils.UnitContext.Panel).Trim() : "";
+            Color color=warm ? Amber : MetricUtils.GetType(key)==MetricType.DataSpeed ? Ice : main;
+            Label(g,number,x+width-123,y,65,18,color,true,StringAlignment.Far,true);
+            Label(g,unit,x+width-51,y+1,46,13,secondary,true,StringAlignment.Near,true);
         }
         g.Restore(saved);
     }
+
+    private static int Section(string key) => key switch
+    {
+        "DISK.Temp" => 3,
+        _ => MetricCatalog.Group(key)
+    };
+    private static string TextValue(MetricItem m) => string.IsNullOrWhiteSpace(m.TextValue) ? "—" : m.TextValue;
 }

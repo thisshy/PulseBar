@@ -9,7 +9,6 @@ internal static class DialStrip
 {
     internal static readonly string[] Keys =
         ["CPU.Temp", "CPU.Power", "GPU.Load", "GPU.Power", "MEM.Load", "DISK.Temp", "NET.Up", "NET.Down"];
-    internal static readonly string[] Options = [..Keys, "CPU.Load", "CPU.Clock", "GPU.Temp", "GPU.VRAM"];
     private static readonly int[] Edges = [0, 162, 324, 486, 640];
     private static readonly Color Ice = Color.FromArgb(122, 218, 253);
     private static readonly Color Lilac = Color.FromArgb(193, 165, 255);
@@ -22,7 +21,7 @@ internal static class DialStrip
     {
         if (cols.Count != 4) return false;
         for (int i = 0; i < cols.Count; i++)
-            if (!Options.Contains(cols[i].Top?.Key) || !Options.Contains(cols[i].Bottom?.Key))
+            if (!MetricCatalog.All.Contains(cols[i].Top?.Key) || !MetricCatalog.All.Contains(cols[i].Bottom?.Key))
                 return false;
         return true;
     }
@@ -116,9 +115,10 @@ internal static class DialStrip
     private static void Readout(Graphics g, MetricItem m, float left, float anchor, float y,
         float px, float unitSize, float unitWidth)
     {
-        bool hasData = m.Value.HasValue && float.IsFinite(m.DisplayValue);
-        var value = hasData ? MetricUtils.GetValueStr(m.Key, m.DisplayValue, false) : "—";
-        var unit = MetricUtils.GetUnitStr(m.Key, m.DisplayValue, MetricUtils.UnitContext.Panel);
+        float sample=m.Value ?? float.NaN;
+        bool hasData = float.IsFinite(sample);
+        var value = hasData ? MetricUtils.GetValueStr(m.Key, sample, false) : "—";
+        var unit = MetricUtils.GetUnitStr(m.Key, sample, MetricUtils.UnitContext.Panel);
         unit = MetricUtils.GetDisplayUnit(m.Key, unit, m.BoundConfig?.UnitTaskbar);
         Text(g, value, left, y, anchor-left, px, White, StringAlignment.Far);
         if (hasData)
@@ -128,20 +128,18 @@ internal static class DialStrip
     private static void Single(Graphics g, MetricItem item, int x, int y)
     {
         bool zh = LanguageManager.CurrentLang.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
-        string label = item.Key switch
+        var tint=src.UI.PanelArt.Accent(item.Key);
+        if (item.Key.StartsWith("DASH."))
         {
-            "MEM.Load" => zh ? "内存" : "RAM",
-            "DISK.Temp" => zh ? "磁盘" : "Disk",
-            "GPU.VRAM" => zh ? "显存" : "VRAM",
-            "NET.Up" => zh ? "上传" : "Up",
-            "NET.Down" => zh ? "下载" : "Down",
-            _ => item.Key.StartsWith("CPU") ? "CPU" : "GPU"
-        };
-        Text(g,label,x+9,y,39,16,src.UI.PanelArt.Accent(item.Key),StringAlignment.Near,
-            zh ? "Microsoft YaHei UI" : "Segoe UI");
-        bool net=item.Key.StartsWith("NET");
-        int anchor=x+(net ? 102 : 110);
-        Readout(g,item,x+49,anchor,y,22,15,net ? 44 : 36);
+            string text=string.IsNullOrWhiteSpace(item.TextValue) ? "—" : item.TextValue;
+            if (item.Key=="DASH.Time" && text.Contains(' ')) text=text[(text.LastIndexOf(' ')+1)..];
+            Text(g,text,x+7,y,140,19,tint,StringAlignment.Center,zh ? "Microsoft YaHei UI" : "Segoe UI");
+            return;
+        }
+        string label=MetricCatalog.Compact(item.Key,zh);
+        Text(g,label,x+8,y,41,16,tint,StringAlignment.Near,zh ? "Microsoft YaHei UI" : "Segoe UI");
+        bool wide=MetricUtils.GetType(item.Key) is MetricType.DataSpeed or MetricType.RPM or MetricType.FPS;
+        Readout(g,item,x+50,x+(wide ? 102 : 111),y,22,15,wide ? 45 : 36);
     }
 
     private static void Gauge(Graphics g, Column col, int x, Color tint, bool gpu)
@@ -150,10 +148,10 @@ internal static class DialStrip
         using var track = Stroke(Color.FromArgb(38,Color.White),4.5f);
         var ring = new RectangleF(x+11, 15, 50, 50);
         g.DrawArc(track, ring, 138.6f, 262.8f);
-        float fill = Math.Clamp(item.DisplayValue/100,0,1);
+        float fill = Math.Clamp(item.Value.GetValueOrDefault()/100,0,1);
         if (item.Value.HasValue && fill>0)
         {
-            using var progress = Stroke(!gpu && item.DisplayValue >= 90 ? Color.Salmon : tint, 4.5f);
+            using var progress = Stroke(!gpu && item.Value >= 90 ? Color.Salmon : tint, 4.5f);
             g.DrawArc(progress,ring,138.6f,262.8f*fill);
         }
         using var icon = Stroke(tint,1.65f);

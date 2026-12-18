@@ -17,7 +17,9 @@ internal static class PanelArt
     {
         _ when key.StartsWith("CPU") => Ice,
         _ when key.StartsWith("GPU") => Lilac,
-        _ when key.StartsWith("NET") => Amber,
+        _ when key.StartsWith("NET") || key.StartsWith("DATA") => Amber,
+        _ when key.StartsWith("BAT") => Color.FromArgb(193,229,137),
+        _ when key.StartsWith("DASH") => Color.FromArgb(158,185,240),
         _ => Mint
     };
 
@@ -79,6 +81,41 @@ internal static class PanelArt
         g.TranslateTransform(x,y);
         switch (key)
         {
+            case "CPU.Fan": case "GPU.Fan": case "CASE.Fan":
+                g.DrawEllipse(pen,-2,-2,4,4);
+                for (int i=0;i<4;i++)
+                {
+                    g.DrawBezier(pen,0,-2,-4,-9,7,-10,4,-6);
+                    g.DrawLine(pen,4,-6,2,-1);
+                    g.RotateTransform(90);
+                }
+                break;
+            case "CPU.Pump":
+                g.DrawBezier(pen,0,-9,-21,14,21,14,0,-9);
+                g.DrawArc(pen,-3,-2,6,6,75,90);
+                break;
+            case "BAT.Percent": case "BAT.Power": case "BAT.Current": case "BAT.Voltage":
+                g.DrawRectangle(pen,-9,-5,16,10);
+                g.DrawLine(pen,9,-2,9,2);
+                for (int i=-6;i<=0;i+=3) g.DrawLine(pen,i,-2,i,2);
+                break;
+            case "DASH.HOST": case "FPS":
+                g.DrawRectangle(pen,-8,-6,16,11);
+                g.DrawLine(pen,0,6,0,8);
+                g.DrawLine(pen,-4,8,4,8);
+                if (key=="FPS") g.DrawLines(pen,new Point[]{new(-5,1),new(-2,-2),new(1,1),new(4,-2)});
+                break;
+            case "DASH.IP":
+                g.DrawEllipse(pen,-8,-8,16,16);
+                g.DrawEllipse(pen,-4,-8,8,16);
+                g.DrawLine(pen,-8,0,8,0);
+                break;
+            case "CPU.Clock": case "GPU.Clock": case "CPU.Load":
+                g.DrawArc(pen,-8,-6,16,16,145,250);
+                g.DrawLine(pen,0,2,4,-3);
+                g.DrawEllipse(pen,-1,1,2,2);
+                break;
+            case "DASH.Uptime": case "DASH.Time":
             case "time":
                 g.DrawEllipse(pen,-8,-8,16,16);
                 g.DrawLines(pen,new Point[] {new(0,-5),new(0,0),new(3,2)});
@@ -102,10 +139,10 @@ internal static class PanelArt
                 for (int i=-2;i<=2;i+=2) g.DrawLine(pen,3,i,6,i);
                 g.DrawLine(pen,-4,7,4,7);
                 break;
-            case "CPU.Power": case "GPU.Power":
+            case "CPU.Power": case "GPU.Power": case "CPU.Voltage":
                 g.DrawPolygon(pen,new Point[]{new(2,-9),new(-6,1),new(0,1),new(-2,9),new(6,-1),new(0,-1)});
                 break;
-            case "CPU.Temp": case "GPU.Temp":
+            case "CPU.Temp": case "GPU.Temp": case "MOBO.Temp":
                 g.DrawArc(pen,-2,-8,4,4,180,180);
                 g.DrawLine(pen,-2,-6,-2,1); g.DrawLine(pen,2,-6,2,1);
                 g.DrawArc(pen,-4,0,8,8,-60,300);
@@ -115,12 +152,12 @@ internal static class PanelArt
                 g.DrawRectangle(pen,-8,-5,16,9);
                 for (int i=-5;i<=5;i+=5) {g.DrawLine(pen,i,-2,i,1);g.DrawLine(pen,i,4,i,6);}
                 break;
-            case "NET.Up": case "NET.Down":
-                int k = key == "NET.Up" ? -1 : 1;
+            case "NET.Up": case "NET.Down": case "DATA.DayUp": case "DATA.DayDown":
+                int k = key.EndsWith("Up") ? -1 : 1;
                 g.DrawLine(pen,0,-7,0,7);
                 g.DrawLines(pen,new Point[]{new(-6,k),new(0,7*k),new(6,k)});
                 break;
-            case "DISK.Temp":
+            case "DISK.Temp": case "DISK.Read": case "DISK.Write":
                 g.DrawPolygon(pen,new Point[]{new(-8,2),new(-5,-5),new(5,-5),new(8,2),new(8,6),new(-8,6)});
                 g.DrawLine(pen,-8,2,8,2); g.DrawLine(pen,-5,4,-4,4);
                 break;

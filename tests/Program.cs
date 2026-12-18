@@ -50,6 +50,7 @@ Render("missing",64,false,null,0,0,null,25,null,0,0);
 Console.WriteLine("PASS: clean defaults, metrics, layout, scaling, missing data, power marker and custom order");
 
 config.Language="zh";
+LanguageManager.Load("zh");
 config.AutoStart=true;
 config.UseIntegratedGpuFallback=true;
 var workingArea=new Rectangle(0,0,2560,1440);
@@ -83,7 +84,39 @@ using (var form=new LiteMonitor.src.UI.SettingsForm(config,null,null!))
     void Click(string name) => InvokeControl(ButtonNamed(name),"OnClick",EventArgs.Empty);
     Click("CPU 温度");
     Snap("choices");
+    int OptionsCount() => form.Controls.Cast<Control>().Count(c=>MetricCatalog.All.Contains(c.AccessibleDescription));
+    Check(OptionsCount()==32,"All 32 options available at once");
+    Click("电池");
+    Check(OptionsCount()==4,"Battery category");
+    Click("全部");
+    var search=form.Controls.OfType<TextBox>().Single();
+    search.Text="风扇";
+    Check(OptionsCount()==3,"Fan search");
+    Snap("filter");
+    search.Text="gpu.";
+    Check(OptionsCount()==6,"Key search");
+    search.Text="流量";
+    Check(OptionsCount()==2,"Data synonym");
+    search.Clear();
     Click("返回");
+    Click("CPU 温度"); Click("内网 IP");
+    form.CommitDraft();
+    var restored=config.DeepClone();
+    Check(restored.MonitorItems.Single(m=>m.Key=="DASH.IP").VisibleInTaskbar,"Text metric survives serialization");
+    Click("恢复默认排列"); form.CommitDraft();
+    Click("浮窗");
+    Snap("hover-settings");
+    Click("全选"); form.CommitDraft();
+    Check(config.DeepClone().HoverKeys.SequenceEqual(MetricCatalog.All),"All selections survive serialization");
+    Check(config.HoverKeys.Length==32 && config.MonitorItems.Count(m=>m.VisibleInTaskbar)==8,"Independent lists");
+    Click("清空"); Click("电池功耗"); Click("实时帧率"); form.CommitDraft();
+    Check(config.HoverKeys.SequenceEqual(["BAT.Power","FPS"]) && config.IsAnyEnabled("BAT"),"Hover-only sensors requested");
+    Click("同任务栏"); form.CommitDraft();
+    Check(config.HoverKeys.SequenceEqual(DialStrip.Keys),"Copy taskbar");
+    Click("默认十项"); form.CommitDraft();
+    Check(config.HoverKeys.SequenceEqual(MetricCatalog.DefaultHover),"Restore ten metrics");
+    Click("传感器"); Click("风扇与温度"); Snap("fans");
+    Click("显示");
     Click("核显补充读取");
     Check(config.UseIntegratedGpuFallback,"Closing settings must discard edits");
     Click("核显补充读取");
@@ -104,16 +137,43 @@ using (var form=new LiteMonitor.src.UI.SettingsForm(config,null,null!))
     form.Fit(192,new Rectangle(0,0,1280,720));
     Check(form.Width<=1280 && form.Height<=720,"Settings stay on screen");
 }
-float?[] hover=[9.53f,64.2f,2900f,18.1f,5.2f,19.7f/32*100,33,21.8f*1024,4.84f*1024];
-Check(hover.Length==Settings.HoverKeys.Length,"Uptime and nine numeric metrics");
-void Popup(string name, int scale, float?[] data)
+Check(MetricCatalog.All.Length==32 && MetricCatalog.All.ToHashSet().SetEquals(config.MonitorItems.Select(m=>m.Key)),"Built-in parity");
+Check(MetricCatalog.NormalizeHover(["unknown", "CPU.Fan","CPU.Fan"]).SequenceEqual(["CPU.Fan"]),"Remove duplicate and invalid keys");
+Check(MetricCatalog.NormalizeHover(null).SequenceEqual(MetricCatalog.DefaultHover),"Old settings upgrade");
+MetricItem Sample(string key,float? value)
 {
-    using var b=new Bitmap(228*scale,426*scale);
+    var item=new MetricItem{Key=key,BoundConfig=config.MonitorItems.Single(m=>m.Key==key),Value=value,DisplayValue=value??0};
+    item.TextValue=key switch {
+        "DASH.HOST"=>"DESKTOP-EXAMPLE","DASH.Time"=>"周五 14:27:20","DASH.IP"=>"192.168.130.125",
+        "DASH.Uptime"=>"1 天 3 时 9 分",_=>""};
+    return item;
+}
+var all=MetricCatalog.All.Select(k=>Sample(k,MetricUtils.GetType(k) switch {
+    MetricType.RPM=>1520,MetricType.FPS=>144,MetricType.Frequency=>3200,
+    MetricType.DataSpeed=>128*1048576, MetricType.DataSize=>3.25f*1073741824,
+    MetricType.Voltage=>1.2f,MetricType.Current=>1.65f,_=>45.9f})).ToArray();
+Check(MetricUtils.GetUnitStr("GPU.VRAM",50,MetricUtils.UnitContext.Panel)=="%","Unknown VRAM capacity stays a percentage");
+int page=0;
+foreach(var eight in all.Chunk(8))
+{
+    var cols=eight.Chunk(2).Select(pair=>new Column{Top=pair[0],Bottom=pair[1]}).ToList();
+    Check(DialStrip.Matches(cols),"All metrics supported by the dial strip");
+    using var image=new Bitmap(640,80);
+    using(var g=Graphics.FromImage(image)) DialStrip.Paint(g,cols,image.Size);
+    image.Save(Path.Combine(output,$"strip-{++page}.png"),ImageFormat.Png);
+}
+void Popup(string name, int scale, MetricItem[] data)
+{
+    var size=LiteMonitor.src.UI.Helpers.LiteTooltipForm.DesignSize(data);
+    using var b=new Bitmap(size.Width*scale,size.Height*scale);
     using var g=Graphics.FromImage(b);
-    LiteMonitor.src.UI.Helpers.LiteTooltipForm.Draw(g,b.Size,config,data,97_740_000);
+    LiteMonitor.src.UI.Helpers.LiteTooltipForm.Draw(g,b.Size,config,data);
     b.Save(Path.Combine(output,name+".png"),ImageFormat.Png);
 }
-Popup("popup",2,hover);
-Popup("popup-100",1,hover);
-Popup("unavailable",1,[null,float.NaN,0,108.8f,100,99.97f,56,1024*1024*200,0]);
-Console.WriteLine("PASS: settings tabs, screen fit, draft, reorder, replacement, sensor preference and numeric popup");
+float?[] hover=[null,9.53f,64.2f,2900f,18.1f,5.2f,19.7f/32*100,33,21.8f*1024,4.84f*1024];
+var standard=config.HoverKeys.Select((key,i)=>Sample(key,hover[i])).ToArray();
+Popup("popup",2,standard);
+Popup("popup-100",1,standard);
+Popup("popup-all",1,all);
+Popup("unavailable",1,[Sample("CPU.Pump",null),Sample("BAT.Power",float.NaN),Sample("GPU.Temp",0)]);
+Console.WriteLine("PASS: 32 choices, category & text filters, hover customization, legacy config, sensor sources, hardware and text rendering");

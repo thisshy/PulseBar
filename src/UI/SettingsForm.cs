@@ -6,16 +6,11 @@ using static LiteMonitor.src.UI.PanelArt;
 
 namespace LiteMonitor.src.UI;
 
-public sealed class SettingsForm : Form
+public sealed partial class SettingsForm : Form
 {
     private const int W = 664, H = 520;
     private static readonly Color Bar = Color.FromArgb(33,43,64);
     private static readonly Color Selected = Color.FromArgb(51,76,109);
-    private static readonly string[] Options = DialStrip.Options;
-    private static readonly string[] ZhNames = ["CPU 温度","CPU 功耗","GPU 使用率","GPU 功耗","内存占用","磁盘温度",
-        "上传速度","下载速度","CPU 使用率","CPU 频率","GPU 温度","显存占用"];
-    private static readonly string[] EnNames = ["CPU temp","CPU power","GPU usage","GPU power","Memory","Disk temp",
-        "Upload","Download","CPU usage","CPU clock","GPU temp","VRAM"];
     private readonly Settings _live, _draft;
     private readonly UIController? _ui;
     private readonly MainForm _main;
@@ -27,11 +22,7 @@ public sealed class SettingsForm : Form
     private Point? _move;
     private float ScaleUi => ClientSize.Width/(float)W;
     private string T(string zh, string en) => _zh ? zh : en;
-    private string NameOf(string key)
-    {
-        int i=Array.IndexOf(Options,key);
-        return i<0 ? key : (_zh ? ZhNames : EnNames)[i];
-    }
+    private string NameOf(string key) => MetricCatalog.Name(key,_zh);
     private static int Px(float n) => (int)Math.Round(n);
 
     // Keep native button focus, keyboard handling, accessibility and mouse capture.
@@ -65,7 +56,8 @@ public sealed class SettingsForm : Form
         _live = cfg; _draft = cfg.DeepClone(); _ui = ui; _main = mainForm;
         _zh = cfg.Language.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
         var current = cfg.MonitorItems.Where(i=>i.VisibleInTaskbar).OrderBy(i=>i.TaskbarSortIndex).Select(i=>i.Key).ToArray();
-        _slots = current.Length==8 && current.All(Options.Contains) ? current : DialStrip.Keys.ToArray();
+        _slots = current.Length==8 && current.All(MetricCatalog.All.Contains) ? current : DialStrip.Keys.ToArray();
+        _hover.AddRange(MetricCatalog.NormalizeHover(cfg.HoverKeys));
         Text = T("PulseBar 设置","PulseBar settings");
         Icon = Properties.Resources.AppIcon;
         AutoScaleMode = AutoScaleMode.None;
@@ -87,8 +79,9 @@ public sealed class SettingsForm : Form
 
     public void SwitchPage(string key)
     {
-        _tab = key switch { "Sensors" => 1, "Appearance" => 2, _ => 0 };
+        _tab = key switch { "Sensors" => 1, "Appearance" => 2, "Hover" => 3, _ => 0 };
         _picking = -1;
+        ClearSearch();
         Build();
     }
 
@@ -107,22 +100,23 @@ public sealed class SettingsForm : Form
         SuspendLayout();
         _cards.Clear();
         while (Controls.Count>0) Controls[0].Dispose();
-        string[] titles = [T("显示","Display"),T("传感器","Sensors"),T("外观","Style")];
-        for (int i=0; i<3; i++)
+        int[] tabs=[0,3,1,2];
+        string[] titles = [T("显示","Display"),T("传感器","Sensors"),T("外观","Style"),T("浮窗","Popup")];
+        for (int i=0; i<tabs.Length; i++)
         {
-            int index = i;
-            Add(titles[i],342+83*i,18,83,32,(g,over)=>{
+            int index = tabs[i];
+            Add(titles[index],259+83*i,18,83,32,(g,over)=>{
                 bool active = index == _tab;
                 g.Clear(Bar);
                 if (active || over) Box(g,new(3,3,77,26),6,active ? Selected : Edge);
                 Label(g,titles[index],0,16,83,13,active?Title:Muted,active,Center);
-            },()=>{ _tab=index; _picking=-1; Build(); });
+            },()=>{ _tab=index; _picking=-1; ClearSearch(); Build(); });
         }
         Add(T("关闭","Close"),612,18,32,32,(g,over)=>{
             if (over) Box(g,new(1,1,30,30),7,Color.FromArgb(142,58,74));
             Symbol(g,"close",16,16,over ? Title : Muted);
         },Close);
-        if (_picking>=0) BuildChoices();
+        if (Picking) BuildPicker();
         else if (_tab==0) BuildDisplay();
         else if (_tab==1) BuildSensors();
         else BuildStyle();
@@ -154,18 +148,13 @@ public sealed class SettingsForm : Form
         using (var logo=Properties.Resources.AppIcon.ToBitmap()) g.DrawImage(logo,22,18,32,32);
         Label(g,"PulseBar",63,34,104,20,Title,true,Near,true);
         Label(g,T("设置","Settings"),170,35,90,14,Muted);
-        Box(g,new(337,18,259,32),8,Bar);
+        Box(g,new(254,18,342,32),8,Bar);
         using var pen=new Pen(Color.FromArgb(42,54,75));
         g.DrawLine(pen,24,66,640,66);
         g.DrawLine(pen,24,457,640,457);
         if (_picking<0 && _tab==0)
             foreach (int y in new[]{331,388}) g.DrawLine(pen,24,y,640,y);
-        if (_picking>=0)
-        {
-            Label(g,T("选择监控项","Choose metric"),25,99,240,21,Title,true);
-            Label(g,T("选择已显示的项目可交换位置","Choose a visible metric to swap positions"),235,100,402,13,Muted,false,Far);
-            return;
-        }
+        if (Picking) { DrawPicker(g); return; }
         string heading = _tab switch { 1=>T("硬件来源","Hardware sources"), 2=>T("任务栏与浮窗","Taskbar and popup"), _=>T("监控项目","Metrics") };
         Label(g,heading,25,97,285,21,Title,true);
         if (_tab==0)
@@ -174,7 +163,7 @@ public sealed class SettingsForm : Form
             Label(g,T("已选 8 项","8 selected"),126,97,74,12,Muted,false,Center);
             Label(g,T("单击替换 · 拖动交换位置","Click to replace · Drag to swap"),259,98,378,13,Muted,false,Far);
         }
-        else Label(g,T("仅此设备","This device"),458,97,180,13,Muted,false,Far);
+        else if (_tab!=1) Label(g,T("仅此设备","This device"),458,97,180,13,Muted,false,Far);
     }
 
     private void BuildDisplay()
@@ -182,7 +171,7 @@ public sealed class SettingsForm : Form
         for (int i=0;i<8;i++)
         {
             int slot=i;
-            var b=Card(_slots[i],i/2,i%2,slot,()=>{ _picking=slot; Build(); });
+            var b=Card(_slots[i],i/2,i%2,slot,()=>{ _picking=slot; ClearSearch(); Build(); });
             _cards.Add(b);
             b.MouseMove += (_,e)=>{
                 if (e.Button!=MouseButtons.Left) return;
@@ -210,32 +199,17 @@ public sealed class SettingsForm : Form
 
     private Face Card(string key,int col,int row,int slot,Action click)
     {
-        bool choice=slot<0;
         var tint=Accent(key);
-        return Add(NameOf(key),25+155*col,128+(choice?101:76)*row,148,choice?89:69,(g,over)=>{
-            bool selected=choice ? _slots[_picking]==key : _hoverSlot==slot;
-            int height=choice?89:69;
+        return Add(NameOf(key),25+155*col,128+76*row,148,69,(g,over)=>{
+            bool selected=_hoverSlot==slot;
+            const int height=69;
             Box(g,new(1,1,146,height-2),10,Color.FromArgb(selected?53:over?37:17,tint),
                 selected || over ? tint : Color.FromArgb(61,tint));
             Symbol(g,key,21,21,tint);
-            if (!choice)
-            {
-                using var brush=new SolidBrush(Color.FromArgb(170,tint));
-                for (int i=0;i<2;i++) for (int j=0;j<3;j++) g.FillEllipse(brush,124+5*i,14+5*j,2.6f,2.6f);
-            }
-            else if (_slots.Contains(key))
-                Label(g,T("已选","In use"),68,21,66,12,tint,false,Far);
+            using var brush=new SolidBrush(Color.FromArgb(170,tint));
+            for (int i=0;i<2;i++) for (int j=0;j<3;j++) g.FillEllipse(brush,124+5*i,14+5*j,2.6f,2.6f);
             Label(g,NameOf(key),13,height-21,125,15,Title,true);
         },click);
-    }
-
-    private void BuildChoices()
-    {
-        for (int i=0;i<Options.Length;i++)
-        {
-            string key=Options[i];
-            Card(key,i%4,i/4,-1,()=>SelectMetric(_picking,key));
-        }
     }
 
     private void SelectMetric(int index,string key)
@@ -250,6 +224,18 @@ public sealed class SettingsForm : Form
 
     private void BuildSensors()
     {
+        ActionButton(T("主要设备","Devices"),354,81,118,!_sensorDetail,()=>{ _sensorDetail=false; Build(); });
+        ActionButton(T("风扇与温度","Fans & temps"),480,81,154,_sensorDetail,()=>{ _sensorDetail=true; Build(); });
+        if (_sensorDetail)
+        {
+            static IEnumerable<(string,string)> Fans()=>HardwareMonitor.ListAllFans().Select(s=>(s,s));
+            Source(158,"CPU.Fan",T("CPU 风扇","CPU fan"),()=>_draft.PreferredCpuFan,s=>_draft.PreferredCpuFan=s,Fans);
+            Source(230,"CPU.Pump",T("CPU 水泵","CPU pump"),()=>_draft.PreferredCpuPump,s=>_draft.PreferredCpuPump=s,Fans);
+            Source(302,"CASE.Fan",T("机箱风扇","Case fan"),()=>_draft.PreferredCaseFan,s=>_draft.PreferredCaseFan=s,Fans);
+            Source(374,"MOBO.Temp",T("主板温度","Board temp"),()=>_draft.PreferredMoboTemp,s=>_draft.PreferredMoboTemp=s,
+                ()=>HardwareMonitor.ListAllMoboTemps().Select(s=>(s,s)));
+            return;
+        }
         Source(153,"gpu",T("显卡","Graphics"),()=>_draft.PreferredGpu,s=>_draft.PreferredGpu=s,
             ()=>HardwareMonitor.ListAllGpuOptions().Select(o=>(o.Label,o.Value)));
         Source(222,"DISK.Temp",T("磁盘","Disk"),()=>_draft.PreferredDisk,s=>_draft.PreferredDisk=s,
@@ -362,6 +348,11 @@ public sealed class SettingsForm : Form
             }
             _draft.TaskbarSingleLine=false;
         }
+        _live.HoverKeys=MetricCatalog.NormalizeHover(_hover);
+        _live.PreferredCpuFan=_draft.PreferredCpuFan;
+        _live.PreferredCpuPump=_draft.PreferredCpuPump;
+        _live.PreferredCaseFan=_draft.PreferredCaseFan;
+        _live.PreferredMoboTemp=_draft.PreferredMoboTemp;
         _live.AutoStart=_draft.AutoStart;
         _live.RefreshMs=_draft.RefreshMs;
         _live.UseIntegratedGpuFallback=_draft.UseIntegratedGpuFallback;
@@ -378,6 +369,7 @@ public sealed class SettingsForm : Form
 
     private void SaveAndClose()
     {
+        if (_hover.Count==0) { SwitchPage("Hover"); return; }
         bool autoChange = _live.AutoStart!=_draft.AutoStart;
         CommitDraft();
         _live.Save();
@@ -387,6 +379,8 @@ public sealed class SettingsForm : Form
 
     protected override bool ProcessCmdKey(ref Message msg,Keys keyData)
     {
+        if (Picking && keyData==(Keys.Control|Keys.F)) { _search?.Focus(); _search?.SelectAll(); return true; }
+        if (keyData==Keys.Escape && Picking && _query.Length>0) { _search?.Clear(); return true; }
         if (keyData==Keys.Escape)
         {
             if (_picking>=0) { _picking=-1; Build(); } else Close();

@@ -10,8 +10,8 @@ The cyan ring tracks CPU temperature and the violet ring shows GPU usage. The se
 
 A new installation uses native readings by default. Enable the optional integrated GPU fallback only when needed on a supported device. A leading ≈ identifies an estimate. Package power can already include integrated GPU consumption. Do not add the two values.
 
-In Display, drag cards to swap positions or click a card to replace it. Select the GPU, disk and adapter in Sensors. In Style, choose the dial strip, memory units, popup size and taskbar alignment. Save with Ctrl+S.
+In Display, drag cards to swap positions or click a card to replace it. Choose from all 32 built-in metrics. Use Ctrl+F to search. Select the GPU, disk, network adapter, fans, pump and motherboard temperature in Sensors. In Style, choose the dial strip, memory units, popup size and taskbar alignment. Save with Ctrl+S.
 
-Hover to see uptime and nine numeric readings. The two-row strip retains the colors when reordered. Paired CPU temperature and power or GPU usage and power keep their dials. Keep settings and history files when upgrading.
+The popup defaults to uptime and nine readings. Choose 1–32 items on the Popup tab independently of the taskbar. Large selections use two columns. A dash indicates missing data. The two-row strip retains the colors when reordered. Paired CPU temperature and power or GPU usage and power keep their dials. Keep settings and history files when upgrading.
 
 [中文](README.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)

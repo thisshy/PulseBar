@@ -80,6 +80,7 @@ namespace LiteMonitor
             // Keep saved choices for the three remaining actions and the default.
             if (s.MainFormDoubleClickAction is < 0 or > 3) s.MainFormDoubleClickAction = 0;
             if (s.TaskbarDoubleClickAction is < 0 or > 3) s.TaskbarDoubleClickAction = 0;
+            s.HoverKeys = MetricCatalog.NormalizeHover(s.HoverKeys);
             s.InternAllStrings();
             
             return s;
@@ -162,9 +163,11 @@ namespace LiteMonitor
             if (File.Exists(path)) File.Delete(path);
         }
 
-        public static void InitDefaultItems(this Settings settings)
+        public static void InitDefaultItems(this Settings settings) => settings.MonitorItems = BuiltIns();
+
+        internal static List<MonitorItemConfig> BuiltIns()
         {
-            settings.MonitorItems = new List<MonitorItemConfig>
+            return new List<MonitorItemConfig>
             {
                 // [1xx] Dashboard Items
                 // [Taskbar] DASH items should appear at the END by default (SortIndex > 800)
@@ -241,12 +244,8 @@ namespace LiteMonitor
         }
 
         // Cache for standard keys to avoid repeated allocations
-        private static readonly Lazy<HashSet<string>> _standardKeys = new Lazy<HashSet<string>>(() => 
-        {
-            var s = new Settings();
-            s.InitDefaultItems();
-            return new HashSet<string>(s.MonitorItems.Select(x => x.Key), StringComparer.OrdinalIgnoreCase);
-        });
+        private static readonly Lazy<HashSet<string>> _standardKeys = new(() =>
+            new HashSet<string>(MetricCatalog.All, StringComparer.OrdinalIgnoreCase));
 
         public static HashSet<string> GetStandardKeys() => _standardKeys.Value;
 
@@ -462,7 +461,7 @@ namespace LiteMonitor
         public static bool IsAnyEnabled(this Settings settings, string keyPrefix)
         {
             if (settings.ShowTaskbar && settings.TaskbarHoverShowAll &&
-                Settings.HoverKeys.Any(k => k.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase))) return true;
+                settings.HoverKeys.Any(k => k.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase))) return true;
             return settings.MonitorItems.Any(x => x.Key.StartsWith(keyPrefix, StringComparison.OrdinalIgnoreCase) && (x.VisibleInPanel || x.VisibleInTaskbar));
         }
 

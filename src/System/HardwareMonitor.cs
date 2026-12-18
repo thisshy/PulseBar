@@ -434,7 +434,7 @@ namespace LiteMonitor.src.SystemServices
             bool needMem = forceAll || (_cfg.IsAnyEnabled("MEM") && !useCounter);
             
             // 5. 网络: 保持不变
-            bool needNet = forceAll || _cfg.IsAnyEnabled("NET") || _cfg.IsAnyEnabled("DATA");
+            bool needNet = forceAll || _cfg.IsAnyEnabled("NET") || _cfg.IsAnyEnabled("DATA") || _cfg.IsAnyEnabled("DASH.IP");
             
             // 7. 电池: 只有在开启时才更新
             bool needBat = forceAll || _cfg.IsAnyEnabled("BAT");

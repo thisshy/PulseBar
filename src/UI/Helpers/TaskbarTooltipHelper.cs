@@ -196,7 +196,7 @@ namespace LiteMonitor.src.UI.Helpers
             
             // 优化：只有当需要显示时才获取数据
             var rect = _targetForm.RectangleToScreen(_targetForm.ClientRectangle);
-            _tooltipForm.SetData(_ui.HoverValues, _cfg, _targetForm.DeviceDpi, rect, Cursor.Position);
+            _tooltipForm.SetData(_ui.HoverItems, _cfg, _targetForm.DeviceDpi, rect, Cursor.Position);
             if (!_tooltipForm.Visible) _tooltipForm.Show(_targetForm);
         }
 

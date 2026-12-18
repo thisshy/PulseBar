@@ -174,7 +174,8 @@ namespace LiteMonitor
             UIRenderer.Render(g, _groups, t);
         }
 
-        internal float?[] HoverValues { get; } = new float?[Settings.HoverKeys.Length];
+        internal MetricItem[] HoverItems { get; private set; } = [];
+        private readonly Dictionary<string,float?> _readings = new();
         private bool _busy = false;
 
         private async void Tick()
@@ -186,60 +187,46 @@ namespace LiteMonitor
             {
                 await Task.Run(() => _mon.UpdateAll());
 
-                // ① 更新竖屏 items
-                foreach (var g in _groups)
-                    foreach (var it in g.Items)
-                    {
-                        // [新增] Dashboard 实时更新
-                        if (it.Key.StartsWith("DASH."))
-                        {
-                             string dashKey = it.Key.Substring(5);
-                             string val = InfoService.Instance.GetValue(dashKey);
-                             it.TextValue = val;
-                        }
-                        else
-                        {
-                            it.Value = _mon.Get(it.Key);
-                            it.TickSmooth(_cfg.AnimationSpeed);
-                        }
-                    }
-
-                // ② 更新横版 / 任务栏 (清理了冗余代码)
-                void UpdateCol(Column col)
+                _readings.Clear();
+                float? ReadOnce(string key)
                 {
-                    void UpdateItem(MetricItem it) 
+                    if (!_readings.TryGetValue(key,out float? value))
                     {
-                        if (it == null) return;
-                        
-                        // [新增] Dashboard 实时更新 (横版/任务栏)
-                        if (it.Key.StartsWith("DASH."))
-                        {
-                             string dashKey = it.Key.Substring(5);
-                             string val = InfoService.Instance.GetValue(dashKey);
-                             it.TextValue = val;
-                        }
-                        else 
-                        {
-                            it.Value = _mon.Get(it.Key);
-                            it.TickSmooth(_cfg.AnimationSpeed);
-                        }
+                        value=_mon.Get(key);
+                        _readings[key]=value;
                     }
-                    UpdateItem(col.Top);
-                    UpdateItem(col.Bottom);
+                    return value;
                 }
-                
-                foreach (var col in _hxColsHorizontal) UpdateCol(col);
-                foreach (var col in _hxColsTaskbar) UpdateCol(col);
 
-                if (_cfg.ShowTaskbar && _cfg.TaskbarHoverShowAll)
-                    for (int i = 0; i < Settings.HoverKeys.Length; i++)
-                        HoverValues[i] = _mon.Get(Settings.HoverKeys[i]);
-                HardwareHistoryLogger.RecordSnapshot(_cfg, key => _mon.Get(key));
- 
-                CheckTemperatureAlert();
+                void RefreshMetric(MetricItem? item)
+                {
+                    if (item == null) return;
+                    if (item.Key.StartsWith("DASH."))
+                    {
+                        item.TextValue=InfoService.Instance.GetValue(item.Key[5..]);
+                        return;
+                    }
+                    item.Value=ReadOnce(item.Key);
+                    item.TickSmooth(_cfg.AnimationSpeed);
+                }
 
-                // 驱动 DashboardService 更新
+                void RefreshColumns(List<Column> columns)
+                {
+                    foreach (var col in columns)
+                    {
+                        RefreshMetric(col.Top);
+                        RefreshMetric(col.Bottom);
+                    }
+                }
+
                 InfoService.Instance.Update();
+                foreach (var group in _groups)
+                    foreach (var item in group.Items) RefreshMetric(item);
+                RefreshColumns(_hxColsHorizontal);
+                RefreshColumns(_hxColsTaskbar);
+                foreach (var item in HoverItems) RefreshMetric(item);
+                HardwareHistoryLogger.RecordSnapshot(_cfg, ReadOnce);
+                CheckTemperatureAlert();
 
                 // [优化] 在数据更新后检查布局签名 (每秒一次)
                 // 只有当充电状态等导致样本变化时，才标记 Dirty
@@ -348,6 +335,8 @@ namespace LiteMonitor
         {
             _hxColsHorizontal = BuildColumnsCore(forTaskbar: false);
             _hxColsTaskbar = BuildColumnsCore(forTaskbar: true);
+            HoverItems = _cfg.ShowTaskbar && _cfg.TaskbarHoverShowAll
+                ? _cfg.HoverKeys.Select(key=>new MetricItem { Key=key }).ToArray() : [];
         }
 
         private List<Column> BuildColumnsCore(bool forTaskbar)
