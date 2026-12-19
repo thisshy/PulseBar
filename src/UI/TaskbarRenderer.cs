@@ -110,7 +110,7 @@ namespace LiteMonitor
                 if (string.IsNullOrEmpty(label)) label = item.Key;
             }
 
-            string value = item.GetFormattedText(true);
+            string value = item.GetTaskbarText();
 
             // 直接使用缓存的字体，不再 new Font
             Font font = _cachedFont!;

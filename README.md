@@ -45,7 +45,7 @@ PulseBar 把处理器温度、显卡负载、功耗、内存、磁盘温度和�
 
 在固件明确提供风扇转速的设备上，标准读数缺失时还可读取系统风扇 1 和 2。两个编号代表固件通道，不能据此判断风扇对应的芯片。具体实现参考 [Lenovo 风扇读数接口](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/lenovo/wmi-other.c) 和 [Windows 图形引擎频率接口](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmthk/ns-d3dkmthk-_d3dkmt_node_perfdata)。
 
-功耗旁的 **≈** 表示估算值。集成显卡和 CPU 可能共用供电，封装功耗通常已包含核显，两个瓦数不能直接相加。无可用读数时仪表环显示横线。
+任务栏功耗只显示数值与 W。悬停详情中功耗旁的 **≈** 表示估算值。集成显卡和 CPU 可能共用供电，封装功耗通常已包含核显，两个瓦数不能直接相加。无可用读数时仪表环显示横线。
 
 ## 资源占用与记录
 

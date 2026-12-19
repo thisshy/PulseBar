@@ -216,6 +216,12 @@ namespace LiteMonitor
             return isHorizontal ? _cachedHorizontalText : _cachedNormalText;
         }
 
+        internal string GetTaskbarText()
+        {
+            string text = GetFormattedText(true);
+            return Key == "GPU.Power" && text.StartsWith('≈') ? text[1..] : text;
+        }
+
         public MetricRenderStyle Style { get; set; } = MetricRenderStyle.StandardBar;
         public Rectangle Bounds { get; set; } = Rectangle.Empty;
 

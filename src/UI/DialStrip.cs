@@ -125,7 +125,7 @@ internal static class DialStrip
     {
         float sample=m.Value ?? float.NaN;
         bool hasData = float.IsFinite(sample);
-        var value = hasData ? MetricUtils.GetValueStr(m.Key, sample, false) : "—";
+        var value = hasData ? MetricUtils.GetValueStr(m.Key, sample, showEstimate: false) : "—";
         var unit = MetricUtils.GetUnitStr(m.Key, sample, MetricUtils.UnitContext.Panel);
         unit = MetricUtils.GetDisplayUnit(m.Key, unit, m.BoundConfig?.UnitTaskbar);
         Text(g, value, left, y, anchor-left, px, White, StringAlignment.Far);
@@ -184,9 +184,7 @@ internal static class DialStrip
         }
         Text(g, gpu?"GPU":"CPU",x+18,58,36,13,tint,StringAlignment.Center,"Segoe UI Semibold");
         Readout(g,item,x+65,x+124,23,24,16,29);
-        g.DrawPolygon(icon, new PointF[] {new(x+81,49),new(x+74,57),new(x+78,57),
-            new(x+77,62),new(x+84,54),new(x+80,54)});
-        Readout(g,col.Bottom!,x+86,x+132,56,19,14,21);
+        Readout(g,col.Bottom!,x+65,x+124,56,19,14,29);
     }
 
     private static void MemoryAndDisk(Graphics g, Column col)

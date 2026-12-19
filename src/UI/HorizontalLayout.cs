@@ -169,7 +169,7 @@ namespace LiteMonitor
             if (string.IsNullOrEmpty(item.ShortLabel) || item.ShortLabel == " ")
             {
                 // 对于 Dashboard/IP 类，直接使用当前文本作为测量依据
-                string valText = item.TextValue ?? item.GetFormattedText(true);
+                string valText = item.TextValue ?? (_mode == LayoutMode.Taskbar ? item.GetTaskbarText() : item.GetFormattedText(true));
                 if (string.IsNullOrEmpty(valText)) return 0;
 
                 Font valFont;
@@ -318,7 +318,7 @@ namespace LiteMonitor
                     void AddItemToHash(MetricItem? item)
                     {
                         if (item == null) return;
-                        string text = item.TextValue ?? item.GetFormattedText(true);
+                        string text = item.TextValue ?? (_mode == LayoutMode.Taskbar ? item.GetTaskbarText() : item.GetFormattedText(true));
                         hash = hash * 31 + text.Length;
                         // 关键：数字位宽一致，所以只对非数字字符（单位、小数点）做哈希
                         foreach (char c in text) if (!char.IsDigit(c)) hash = (hash << 5) - hash + c;

@@ -102,7 +102,7 @@ namespace LiteMonitor.src.Core
         /// <summary>
         /// 获取纯数值字符串 (已处理缩放、舍入、紧凑模式)
         /// </summary>
-        public static string GetValueStr(string key, float? value, bool compact = false)
+        public static string GetValueStr(string key, float? value, bool compact = false, bool showEstimate = true)
         {
             float v = value ?? 0.0f;
             var type = GetType(key);
@@ -140,7 +140,7 @@ namespace LiteMonitor.src.Core
             // 内存百分比、负载、温度、功耗等
 
             if (key == "GPU.Power" && LiteMonitor.src.SystemServices.Radeon780M.PowerEstimated)
-                return "≈" + v.ToString(v < 9.95f ? "0.0" : "0");
+                return (showEstimate ? "≈" : "") + v.ToString(v < 9.95f ? "0.0" : "0");
             return FormatValueAdaptive(v, -1);
         }
 

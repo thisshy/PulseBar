@@ -36,6 +36,9 @@ void Render(string name, int height, bool estimated, params float?[] values)
     Check(width == height * 8 && cols.Sum(c => c.Bounds.Width) == width, "No overlap");
     Check(cols.All(c => c.BoundsTop.Bottom == c.BoundsBottom.Top), "Row alignment");
     Check(MetricUtils.GetValueStr("GPU.Power", 11).StartsWith('≈') == estimated, "Power marker");
+    Check(!MetricUtils.GetValueStr("GPU.Power", 11, showEstimate:false).Contains('≈'), "Plain dial wattage");
+    Check(!data[3].GetTaskbarText().Contains('≈'), "Plain compact taskbar wattage");
+    Check(data[3].GetFormattedText(false).StartsWith('≈') == estimated, "Detail estimate marker");
     using var image = new Bitmap(width, height);
     using (var g = Graphics.FromImage(image)) DialStrip.Paint(g, cols, image.Size);
     image.Save(Path.Combine(output, name + ".png"), ImageFormat.Png);
