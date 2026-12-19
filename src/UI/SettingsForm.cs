@@ -238,7 +238,7 @@ public sealed partial class SettingsForm : Form
 
     private void BuildStyle()
     {
-        Toggle(95,"dial",T("任务栏仪表环","Taskbar dials"),T("双行布局 · 成对的温度或使用率与功耗显示圆环","Pair temperature or usage with power in two rows"),
+        Toggle(95,"dial",T("极简双行布局","Minimal taskbar"),T("任务栏每列显示两项，CPU 和 GPU 各共用一个标签","Two readings per column, with shared CPU and GPU labels"),
             ()=>_draft.EnableDialStrip,v=>{ _draft.EnableDialStrip=v; if(v) _draft.TaskbarSingleLine=false; });
         Segments(150,"MEM.Load",T("内存显示","Memory"),[T("容量","Size"),T("百分比","Percent")],
             [1,0],()=>_draft.MemoryDisplayMode,v=>_draft.MemoryDisplayMode=v);

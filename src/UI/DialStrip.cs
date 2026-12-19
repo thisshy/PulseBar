@@ -4,7 +4,7 @@ using LiteMonitor.src.Core;
 
 namespace LiteMonitor;
 
-/// <summary>Two-row dashboard for the horizontal Windows taskbar.</summary>
+/// <summary>Two-row text layout for the horizontal Windows taskbar.</summary>
 internal static class DialStrip
 {
     internal static readonly string[] Keys =
@@ -70,29 +70,21 @@ internal static class DialStrip
             {
                 var col = cols[i];
                 int x = EdgeAt(i,cols.Count);
-                var state = g.Save();
                 if (col.Bottom==null) Single(g,col.Top!,x,40);
                 else if (col.Top!.Key == "CPU.Temp" && col.Bottom!.Key == "CPU.Power")
-                    Gauge(g, col, x, Ice, false);
+                    Pair(g, col, x, Ice, "CPU");
                 else if (col.Top.Key == "GPU.Load" && col.Bottom!.Key == "GPU.Power")
-                    Gauge(g, col, x, Lilac, true);
+                    Pair(g, col, x, Lilac, "GPU");
                 else if (col.Top.Key == "MEM.Load" && col.Bottom!.Key == "DISK.Temp")
-                {
-                    g.TranslateTransform(x-324,0);
-                    MemoryAndDisk(g, col);
-                }
+                    Pair(g, col, x, Mint, null);
                 else if (col.Top.Key == "NET.Up" && col.Bottom!.Key == "NET.Down")
-                {
-                    g.TranslateTransform(x-486,0);
-                    Network(g, col);
-                }
+                    Network(g, col, x);
                 else
                 {
                     // Separate labels keep swapped cards legible even when both values share a unit.
                     Single(g,col.Top,x,23);
                     Single(g,col.Bottom!,x,57);
                 }
-                g.Restore(state);
             }
         }
         finally { g.Restore(saved); }
@@ -150,82 +142,32 @@ internal static class DialStrip
         Readout(g,item,x+50,x+(wide ? 102 : 111),y,22,15,wide ? 45 : 36);
     }
 
-    private static void Gauge(Graphics g, Column col, int x, Color tint, bool gpu)
+    private static void Pair(Graphics g, Column col, int x, Color tint, string? sharedLabel)
     {
-        var item = col.Top!;
-        using var track = Stroke(Color.FromArgb(38,Color.White),4.5f);
-        var ring = new RectangleF(x+11, 15, 50, 50);
-        g.DrawArc(track, ring, 138.6f, 262.8f);
-        float fill = Math.Clamp(item.Value.GetValueOrDefault()/100,0,1);
-        if (item.Value.HasValue && fill>0)
-        {
-            using var progress = Stroke(!gpu && item.Value >= 90 ? Color.Salmon : tint, 4.5f);
-            g.DrawArc(progress,ring,138.6f,262.8f*fill);
-        }
-        using var icon = Stroke(tint,1.65f);
-        if (gpu)
-        {
-            g.DrawRectangle(icon,x+26,31,20,12);
-            g.DrawEllipse(icon,x+29,34,6,6);
-            for (int i=34; i<=40; i+=3) g.DrawLine(icon,x+39,i,x+43,i);
-            g.DrawLine(icon,x+31,46,x+39,46);
-        }
+        if (sharedLabel != null)
+            Text(g,sharedLabel,x+10,40,44,20,tint,StringAlignment.Center);
         else
         {
-            g.DrawRectangle(icon,x+29,30,14,14);
-            g.DrawRectangle(icon,x+33,34,6,6);
-            for (int i=-4; i<=4; i+=4)
-            {
-                g.DrawLine(icon,x+36+i,27,x+36+i,30);
-                g.DrawLine(icon,x+36+i,44,x+36+i,47);
-                g.DrawLine(icon,x+26,37+i,x+29,37+i);
-                g.DrawLine(icon,x+43,37+i,x+46,37+i);
-            }
+            bool zh = LanguageManager.CurrentLang.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
+            string face = zh ? "Microsoft YaHei UI" : "Segoe UI Semibold";
+            Text(g,zh ? "内存" : "RAM",x+10,23,44,19,tint,StringAlignment.Center,face);
+            Text(g,zh ? "磁盘" : "Disk",x+10,57,44,19,tint,StringAlignment.Center,face);
         }
-        Text(g, gpu?"GPU":"CPU",x+18,58,36,13,tint,StringAlignment.Center,"Segoe UI Semibold");
-        Readout(g,item,x+65,x+124,23,24,16,29);
-        Readout(g,col.Bottom!,x+65,x+124,56,19,14,29);
+        Readout(g,col.Top!,x+57,x+120,23,24,16,31);
+        Readout(g,col.Bottom!,x+57,x+120,57,24,16,31);
     }
 
-    private static void MemoryAndDisk(Graphics g, Column col)
+    private static void Network(Graphics g, Column col, int x)
     {
-        using var pen=Stroke(Mint,1.5f);
-        g.DrawRectangle(pen,336,18,16,9);
-        for (int x=339; x<=349; x+=5)
-        {
-            g.DrawLine(pen,x,21,x,24);
-            g.DrawLine(pen,x,27,x,29);
-        }
-        g.DrawPolygon(pen,new PointF[] {new(336,59),new(339,52),new(349,52),new(352,59),new(352,63),new(336,63)});
-        g.DrawLine(pen,336,58,352,58);
-        g.DrawLine(pen,339,60.5f,341,60.5f);
-        bool zh=LanguageManager.CurrentLang.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
-        for (int k=0;k<2;k++)
-        {
-            int y=k==0?23:57;
-            string label=k==0?(zh?"内存":"RAM"):(zh?"磁盘":"Disk");
-            Text(g,label,358,y,34,15,Mint,StringAlignment.Near,zh?"Microsoft YaHei UI":"Segoe UI");
-            Readout(g,k==0?col.Top!:col.Bottom!,394,448,y,22,15,30);
-        }
-    }
-
-    private static void Network(Graphics g, Column col)
-    {
-        using var pen=Stroke(Amber,1.9f);
-        using var fill=new SolidBrush(Color.FromArgb(32,Amber));
+        using var pen=Stroke(Amber,2);
         for(int k=0;k<2;k++)
         {
             int y=k==0?23:57, direction=k==0?-1:1;
-            using var path=new GraphicsPath();
-            path.AddArc(500,y-11,14,14,180,90);
-            path.AddArc(510,y-11,14,14,270,90);
-            path.AddArc(510,y-3,14,14,0,90);
-            path.AddArc(500,y-3,14,14,90,90);
-            path.CloseFigure();
-            g.FillPath(fill,path);
-            g.DrawLine(pen,512,y-6,512,y+6);
-            g.DrawLines(pen,new PointF[]{new(507,y+direction),new(512,y+6*direction),new(517,y+direction)});
-            Readout(g,k==0?col.Top!:col.Bottom!,529,587,y,22,15,44);
+            int cx=x+22, tip=y+direction*8;
+            g.DrawLine(pen,cx,y-direction*8,cx,tip);
+            g.DrawLine(pen,cx-6,tip-direction*6,cx,tip);
+            g.DrawLine(pen,cx+6,tip-direction*6,cx,tip);
+            Readout(g,k==0?col.Top!:col.Bottom!,x+35,x+101,y,24,16,45);
         }
     }
 }
