@@ -4,7 +4,7 @@
 <p align="center">Windows 桌面与任务栏硬件监控</p>
 <p align="center"><a href="https://github.com/thisshy/PulseBar/releases/latest">下载 Windows x64 版</a> · <a href="README.en.md">English</a> · <a href="THIRD-PARTY-NOTICES.md">第三方许可</a></p>
 
-<p align="center"><img src="docs/taskbar.png" width="640" alt="极简双行任务栏，显示八项读数"></p>
+<p align="center"><img src="docs/taskbar.png" width="576" alt="极简双行任务栏，显示八项读数"></p>
 
 PulseBar 把处理器温度、显卡负载、功耗、内存、磁盘温度和实时网速放进 Windows 任务栏。工作时可以直接看读数，排查性能问题时可以打开历史曲线，回看负载和温度的变化。
 
@@ -17,9 +17,9 @@ PulseBar 把处理器温度、显卡负载、功耗、内存、磁盘温度和�
 | 绿色存储 | 已用内存 | 磁盘温度 |
 | 橙色网络 | 上传速率 | 下载速率 |
 
-<p align="center"><img src="docs/desktop.png" width="640" alt="直接读取显卡功耗的桌面示例"></p>
+<p align="center"><img src="docs/desktop.png" width="576" alt="直接读取显卡功耗的桌面示例"></p>
 
-以上为渲染示例。默认八项在任务栏高度为 80 像素时面板宽 640 像素，其他高度按比例缩放。拖动卡片后保留双行配色。CPU 和 GPU 各用一个标签，上下两行的读数字号相同。拆开排列时，每项单独显示标签。单行或竖向任务栏使用通用布局。
+以上为渲染示例。默认八项在任务栏高度为 80 像素时面板宽 576 像素，高度为 40 像素时宽 288 像素。拖动卡片后保留双行配色。CPU 和 GPU 各用一个标签，上下两行的读数字号相同。拆开排列时，每项单独显示标签。单行或竖向任务栏使用通用布局。
 
 ## 设置与悬停详情
 

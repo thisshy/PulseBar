@@ -9,7 +9,8 @@ internal static class DialStrip
 {
     internal static readonly string[] Keys =
         ["CPU.Temp", "CPU.Power", "GPU.Load", "GPU.Power", "MEM.Load", "DISK.Temp", "NET.Up", "NET.Down"];
-    private static readonly int[] Edges = [0, 162, 324, 486, 640];
+    private const int ColumnWidth = 144;
+    private const int DesignHeight = 80;
     private static readonly Color Ice = Color.FromArgb(122, 218, 253);
     private static readonly Color Lilac = Color.FromArgb(193, 165, 255);
     private static readonly Color Mint = Color.FromArgb(128, 229, 201);
@@ -29,16 +30,13 @@ internal static class DialStrip
         return true;
     }
 
-    // Preserve the original pixel grid at four columns. Every other count grows by one pair.
-    private static int EdgeAt(int i,int count) => count==4 ? Edges[i] : 160*i;
-
     internal static int Layout(List<Column> cols, int height, int maxWidth=int.MaxValue)
     {
         int count=cols.Count;
-        int width=Math.Min(maxWidth,height*2*count);
+        int width=Math.Min(maxWidth,(height*ColumnWidth*count + DesignHeight/2)/DesignHeight);
         for (int i=0;i<count;i++)
         {
-            int x=EdgeAt(i,count)*width/(160*count), next=EdgeAt(i+1,count)*width/(160*count);
+            int x=i*width/count, next=(i+1)*width/count;
             var col=cols[i];
             col.ColumnWidth=next-x;
             col.Bounds=new Rectangle(x,0,next-x,height);
@@ -54,8 +52,8 @@ internal static class DialStrip
         var saved = g.Save();
         try
         {
-            int span=cols.Count*160;
-            g.ScaleTransform(size.Width/(float)span, size.Height/80f);
+            int span=cols.Count*ColumnWidth;
+            g.ScaleTransform(size.Width/(float)span, size.Height/(float)DesignHeight);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             using var bg = new LinearGradientBrush(new Rectangle(-1,-1,span+2,82), Color.Black, Color.Black, 14f);
@@ -65,11 +63,11 @@ internal static class DialStrip
             };
             g.FillRectangle(bg, -1, -1, span+2, 82);
             using var divider = new Pen(Color.FromArgb(39, Color.White));
-            for (int j = 1; j < cols.Count; ++j) g.DrawLine(divider, EdgeAt(j,cols.Count), 15, EdgeAt(j,cols.Count), 65);
+            for (int j = 1; j < cols.Count; ++j) g.DrawLine(divider, j*ColumnWidth, 15, j*ColumnWidth, 65);
             for (int i = 0; i < cols.Count; i++)
             {
                 var col = cols[i];
-                int x = EdgeAt(i,cols.Count);
+                int x = i*ColumnWidth;
                 if (col.Bottom==null) Single(g,col.Top!,x,40);
                 else if (col.Top!.Key == "CPU.Temp" && col.Bottom!.Key == "CPU.Power")
                     Pair(g, col, x, Ice, "CPU");
@@ -133,28 +131,28 @@ internal static class DialStrip
         {
             string text=string.IsNullOrWhiteSpace(item.TextValue) ? "—" : item.TextValue;
             if (item.Key=="DASH.Time" && text.Contains(' ')) text=text[(text.LastIndexOf(' ')+1)..];
-            Text(g,text,x+7,y,140,19,tint,StringAlignment.Center,zh ? "Microsoft YaHei UI" : "Segoe UI");
+            Text(g,text,x+5,y,ColumnWidth-10,19,tint,StringAlignment.Center,zh ? "Microsoft YaHei UI" : "Segoe UI");
             return;
         }
         string label=MetricCatalog.Compact(item.Key,zh);
-        Text(g,label,x+8,y,41,16,tint,StringAlignment.Near,zh ? "Microsoft YaHei UI" : "Segoe UI");
+        Text(g,label,x+5,y,41,16,tint,StringAlignment.Near,zh ? "Microsoft YaHei UI" : "Segoe UI");
         bool wide=MetricUtils.GetType(item.Key) is MetricType.DataSpeed or MetricType.RPM or MetricType.FPS;
-        Readout(g,item,x+50,x+(wide ? 102 : 111),y,22,15,wide ? 45 : 36);
+        Readout(g,item,x+47,x+(wide ? 94 : 103),y,22,15,wide ? 44 : 35);
     }
 
     private static void Pair(Graphics g, Column col, int x, Color tint, string? sharedLabel)
     {
         if (sharedLabel != null)
-            Text(g,sharedLabel,x+10,40,44,20,tint,StringAlignment.Center);
+            Text(g,sharedLabel,x+7,40,44,20,tint,StringAlignment.Center);
         else
         {
             bool zh = LanguageManager.CurrentLang.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
             string face = zh ? "Microsoft YaHei UI" : "Segoe UI Semibold";
-            Text(g,zh ? "内存" : "RAM",x+10,23,44,19,tint,StringAlignment.Center,face);
-            Text(g,zh ? "磁盘" : "Disk",x+10,57,44,19,tint,StringAlignment.Center,face);
+            Text(g,zh ? "内存" : "RAM",x+7,23,44,19,tint,StringAlignment.Center,face);
+            Text(g,zh ? "磁盘" : "Disk",x+7,57,44,19,tint,StringAlignment.Center,face);
         }
-        Readout(g,col.Top!,x+57,x+120,23,24,16,31);
-        Readout(g,col.Bottom!,x+57,x+120,57,24,16,31);
+        Readout(g,col.Top!,x+52,x+108,23,24,16,31);
+        Readout(g,col.Bottom!,x+52,x+108,57,24,16,31);
     }
 
     private static void Network(Graphics g, Column col, int x)
@@ -163,11 +161,11 @@ internal static class DialStrip
         for(int k=0;k<2;k++)
         {
             int y=k==0?23:57, direction=k==0?-1:1;
-            int cx=x+22, tip=y+direction*8;
+            int cx=x+17, tip=y+direction*8;
             g.DrawLine(pen,cx,y-direction*8,cx,tip);
             g.DrawLine(pen,cx-6,tip-direction*6,cx,tip);
             g.DrawLine(pen,cx+6,tip-direction*6,cx,tip);
-            Readout(g,k==0?col.Top!:col.Bottom!,x+35,x+101,y,24,16,45);
+            Readout(g,k==0?col.Top!:col.Bottom!,x+28,x+94,y,24,16,45);
         }
     }
 }

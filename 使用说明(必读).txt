@@ -1,4 +1,4 @@
-PulseBar 1.8.4
+PulseBar 1.8.5
 
 将压缩包解压到长期使用的文件夹，运行 PulseBar.exe。需要 Windows x64 和 .NET 8 桌面运行时。
 右键菜单提供设置、监控历史、流量统计和退出。

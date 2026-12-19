@@ -33,7 +33,8 @@ void Render(string name, int height, bool estimated, params float?[] values)
     var cols = data.Chunk(2).Select(pair => new Column {Top=pair[0], Bottom=pair[1]}).ToList();
     Check(DialStrip.Matches(cols), "Expected dial strip");
     int width = DialStrip.Layout(cols, height);
-    Check(width == height * 8 && cols.Sum(c => c.Bounds.Width) == width, "No overlap");
+    Check(width == (height * 576 + 40) / 80, "Compact four-column width");
+    Check(cols.Sum(c => c.Bounds.Width) == width && cols.All(c => c.Bounds.Height == height), "Full-height columns");
     Check(cols.All(c => c.BoundsTop.Bottom == c.BoundsBottom.Top), "Row alignment");
     Check(MetricUtils.GetValueStr("GPU.Power", 11).StartsWith('≈') == estimated, "Power marker");
     Check(!MetricUtils.GetValueStr("GPU.Power", 11, showEstimate:false).Contains('≈'), "Plain dial wattage");
@@ -53,6 +54,7 @@ void Render(string name, int height, bool estimated, params float?[] values)
 Render("taskbar",80,true,54.3f,15.6f,3.12f,.1f,18.7f/32*100,33,.26f*1024,.18f*1024);
 Render("desktop",80,false,84.2f,110,95.8f,238,64,42,11.1f*1048576,88.8f*1048576);
 Render("compact",40,false,99.5f,120,100,350,99.2f,40,136000000,93450000);
+Render("wide",80,false,100,1000,100,999,99.9f,99.9f,1023*1048576f,1023*1024f);
 Render("missing",64,false,null,0,0,null,25,null,0,0);
 Console.WriteLine("PASS: clean defaults, metrics, layout, scaling, missing data, power marker and custom order");
 
@@ -171,7 +173,7 @@ for (int n=1;n<=all.Length;n++)
     Check(DialStrip.Matches(cols),"All counts have a renderer");
     int height=80;
     int w=DialStrip.Layout(cols,height,1800);
-    Check(w==Math.Min(1800,160*((n+1)/2)) && cols[^1].Bounds.Right==w,"Variable width");
+    Check(w==Math.Min(1800,144*((n+1)/2)) && cols[^1].Bounds.Right==w,"Variable width");
     Check(cols.All(c=>c.Bounds.Width>0 && (c.Bottom!=null || c.BoundsTop==c.Bounds)),"Odd tail hit target");
     using var bitmap=new Bitmap(w,height);
     using(var g=Graphics.FromImage(bitmap)) DialStrip.Paint(g,cols,bitmap.Size);
@@ -183,7 +185,7 @@ foreach(var eight in all.Chunk(8))
 {
     var cols=eight.Chunk(2).Select(pair=>new Column{Top=pair[0],Bottom=pair[1]}).ToList();
     Check(DialStrip.Matches(cols),"All metrics supported by the dial strip");
-    using var image=new Bitmap(640,80);
+    using var image=new Bitmap(DialStrip.Layout(cols,80),80);
     using(var g=Graphics.FromImage(image)) DialStrip.Paint(g,cols,image.Size);
     image.Save(Path.Combine(output,$"strip-{++page}.png"),ImageFormat.Png);
 }
