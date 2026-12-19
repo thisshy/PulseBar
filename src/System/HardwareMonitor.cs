@@ -26,7 +26,7 @@ namespace LiteMonitor.src.SystemServices
         private readonly SensorMap _sensorMap;
         private readonly NetworkManager _networkManager;
         private readonly DiskManager _diskManager;
-        private readonly FpsCounter _fpsCounter;
+        private readonly Lazy<FpsCounter> _fpsCounter;
         private readonly DriverInstaller _driverInstaller;
         private readonly HardwareValueProvider _valueProvider;
 
@@ -94,7 +94,7 @@ namespace LiteMonitor.src.SystemServices
             _networkManager = new NetworkManager(_perfCounterManager);
             _diskManager = new DiskManager();
             _driverInstaller = new DriverInstaller(cfg, ReloadComputerSafe, ReleaseComputerForDriverInstall);
-            _fpsCounter = new FpsCounter(_driverInstaller); // <--- 新增
+            _fpsCounter = new Lazy<FpsCounter>(()=>new FpsCounter(_driverInstaller)); // <--- 新增
 
             // ★★★ [修改] 2. 将 Manager 注入给 ValueProvider ★★★
             _valueProvider = new HardwareValueProvider(
@@ -291,7 +291,7 @@ namespace LiteMonitor.src.SystemServices
 
             _valueProvider.Dispose();
             _perfCounterManager.Dispose(); // ★★★ [新增] 释放计数器资源 ★★★
-            _fpsCounter.Dispose(); // <--- 新增
+            if (_fpsCounter.IsValueCreated) _fpsCounter.Value.Dispose(); // <--- 新增
             _networkManager.ClearCache();
             _diskManager.ClearCache(); // 漏掉的，补上
         }
@@ -307,7 +307,7 @@ namespace LiteMonitor.src.SystemServices
                 try
                 {
                     // ★★★ [新增] 启动计数器预热 (不阻塞主 UI) ★★★
-                    _perfCounterManager.InitializeAsync();
+                    _perfCounterManager.InitializeAsync(_cfg.UseWinPerCounters, _cfg.IgnoreSmbTraffic);
 
                     lock (_lock)
                     {

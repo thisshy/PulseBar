@@ -10,6 +10,7 @@ internal sealed class LiteTooltipForm : Form
 
     public LiteTooltipForm()
     {
+        Text="PulseBar Details";
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;

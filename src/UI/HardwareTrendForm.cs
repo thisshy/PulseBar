@@ -239,8 +239,8 @@ namespace LiteMonitor
         private TrendChartSeries BuildSeries(List<HardwareHistoryPoint> raw, string key, int bucketMinutes, int index)
         {
             var points = raw
-                .Where(p => p.Values.ContainsKey(key))
-                .Select(p => new { p.Time, Value = p.Values[key] })
+                .Select(p => (p.Time, Found:p.Values.TryGetValue(key,out var v), Value:v))
+                .Where(p => p.Found)
                 .GroupBy(x => FloorBucket(x.Time, bucketMinutes))
                 .Select(g =>
                 {

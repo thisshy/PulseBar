@@ -49,53 +49,59 @@ namespace LiteMonitor.src.SystemServices
         /// 异步初始化所有计数器。
         /// <para>建议在程序启动时调用，运行在后台线程，避免阻塞 UI。</para>
         /// </summary>
-        public void InitializeAsync()
+        public void InitializeAsync(bool hardware=true, bool smb=true)
         {
+            if (!hardware && !smb) return;
             Task.Run(() =>
             {
                 try
                 {
-                    // 1. 获取静态硬件信息 (总内存、基准频率)
-                    InitStaticHardwareInfo();
+                    if (hardware)
+                    {
+                        // 1. 获取静态硬件信息 (总内存、基准频率)
+                        InitStaticHardwareInfo();
 
-                    // 2. 创建计数器实例
-                    // 注意：CategoryName 即使在中文系统通常也支持英文，为了兼容性优先用英文
-                    
-                    // CPU 负载：使用 Processor Information 类别 (Win8+ 推荐)，兼容性更好
-                    // [Fix] 使用 "% Processor Utility" 而非 "% Processor Time"
-                    // 任务管理器在 Win8+ 显示的是 "Utility" (考虑睿频)，而非 "Time"
-                    _cpuLoadCounter = CreateCounter("Processor Information", "% Processor Utility", "_Total");
+                        // 2. 创建计数器实例
+                        // 注意：CategoryName 即使在中文系统通常也支持英文，为了兼容性优先用英文
 
-                    if (_cpuLoadCounter == null)
-                        _cpuLoadCounter = CreateCounter("Processor Information", "% Processor Time", "_Total"); // 回退1
+                        // CPU 负载：使用 Processor Information 类别 (Win8+ 推荐)，兼容性更好
+                        // [Fix] 使用 "% Processor Utility" 而非 "% Processor Time"
+                        // 任务管理器在 Win8+ 显示的是 "Utility" (考虑睿频)，而非 "Time"
+                        _cpuLoadCounter = CreateCounter("Processor Information", "% Processor Utility", "_Total");
 
-                    if (_cpuLoadCounter == null) 
-                        _cpuLoadCounter = CreateCounter("Processor", "% Processor Time", "_Total"); // 旧系统回退
+                        if (_cpuLoadCounter == null)
+                            _cpuLoadCounter = CreateCounter("Processor Information", "% Processor Time", "_Total"); // 回退1
 
-                    // CPU 频率：读取性能百分比 (Performance Limit)，需配合基准频率计算
-                    _cpuFreqCounter = CreateCounter("Processor Information", "% Processor Performance", "_Total");
-                    if (_cpuFreqCounter == null) 
-                        _cpuFreqCounter = CreateCounter("Processor", "% Processor Performance", "_Total");
+                        if (_cpuLoadCounter == null)
+                            _cpuLoadCounter = CreateCounter("Processor", "% Processor Time", "_Total"); // 旧系统回退
 
-                    // 内存：只读取"可用内存"，通过 (总内存 - 可用) 计算占用，比直接读占用率更准
-                    _ramAvailableCounter = CreateCounter("Memory", "Available MBytes");
+                        // CPU 频率：读取性能百分比 (Performance Limit)，需配合基准频率计算
+                        _cpuFreqCounter = CreateCounter("Processor Information", "% Processor Performance", "_Total");
+                        if (_cpuFreqCounter == null)
+                            _cpuFreqCounter = CreateCounter("Processor", "% Processor Performance", "_Total");
 
-                    // 磁盘：读取物理磁盘总和 (_Total)
-                    _diskReadCounter = CreateCounter("PhysicalDisk", "Disk Read Bytes/sec", "_Total");
-                    _diskWriteCounter = CreateCounter("PhysicalDisk", "Disk Write Bytes/sec", "_Total");
-                    _diskActiveCounter = CreateCounter("PhysicalDisk", "% Disk Time", "_Total"); // 任务管理器里的磁盘%
+                        // 内存：只读取"可用内存"，通过 (总内存 - 可用) 计算占用，比直接读占用率更准
+                        _ramAvailableCounter = CreateCounter("Memory", "Available MBytes");
 
-                    // 系统：运行时间
-                    _uptimeCounter = CreateCounter("System", "System Up Time");
+                        // 磁盘：读取物理磁盘总和 (_Total)
+                        _diskReadCounter = CreateCounter("PhysicalDisk", "Disk Read Bytes/sec", "_Total");
+                        _diskWriteCounter = CreateCounter("PhysicalDisk", "Disk Write Bytes/sec", "_Total");
+                        _diskActiveCounter = CreateCounter("PhysicalDisk", "% Disk Time", "_Total"); // 任务管理器里的磁盘%
 
-                    // SMB (内网流量)：使用 SMB Client/Server Shares 类别
-                    // Client: Read/Write Bytes/sec
-                    _smbClientReadCounter = CreateCounter("SMB Client Shares", "Read Bytes/sec", "_Total");
-                    _smbClientWriteCounter = CreateCounter("SMB Client Shares", "Write Bytes/sec", "_Total");
+                        // 系统：运行时间
+                        _uptimeCounter = CreateCounter("System", "System Up Time");
 
-                    // Server: Received/Sent Bytes/sec
-                    _smbServerReadCounter = CreateCounter("SMB Server Shares", "Received Bytes/sec", "_Total");
-                    _smbServerWriteCounter = CreateCounter("SMB Server Shares", "Sent Bytes/sec", "_Total");
+                    }
+                    if (smb)
+                    {
+                        // Client: Read/Write Bytes/sec
+                        _smbClientReadCounter = CreateCounter("SMB Client Shares", "Read Bytes/sec", "_Total");
+                        _smbClientWriteCounter = CreateCounter("SMB Client Shares", "Write Bytes/sec", "_Total");
+
+                        // Server: Received/Sent Bytes/sec
+                        _smbServerReadCounter = CreateCounter("SMB Server Shares", "Received Bytes/sec", "_Total");
+                        _smbServerWriteCounter = CreateCounter("SMB Server Shares", "Sent Bytes/sec", "_Total");
+                    }
 
                     // 3. ★关键步骤★：预热 (Pre-warming)
                     // PerformanceCounter 的机制是计算两次采样的时间差。

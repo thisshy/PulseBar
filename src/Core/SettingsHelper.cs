@@ -86,21 +86,26 @@ namespace LiteMonitor
             return s;
         }
 
-        public static void Save(this Settings settings)
-        {
-            if (GlobalBlockSave) return;
+        private static readonly JsonSerializerOptions SaveOptions = new() { WriteIndented=true };
+        public static void Save(this Settings settings) => settings.TrySave(out _);
 
-            try
+        internal static bool TrySave(this Settings settings, out string? error)
+        {
+            error=null;
+            if (GlobalBlockSave) return false;
+            lock (_ioLock)
             {
-                var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
-                lock (_ioLock)
+                try
                 {
-                    AtomicWrite(json);
+                    AtomicWrite(JsonSerializer.Serialize(settings,SaveOptions));
+                    return true;
                 }
-            }
-            catch
-            {
-                CleanupTempFile();
+                catch (Exception ex)
+                {
+                    error=ex.Message;
+                    CleanupTempFile();
+                    return false;
+                }
             }
         }
 

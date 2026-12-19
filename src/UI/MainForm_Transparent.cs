@@ -117,6 +117,7 @@ namespace LiteMonitor
         // ========== 构造函数 ==========
         public MainForm()
         {
+            Text="PulseBar";
             // 语言加载
             if (string.IsNullOrEmpty(_cfg.Language))
             {

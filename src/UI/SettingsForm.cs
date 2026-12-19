@@ -65,6 +65,7 @@ public sealed partial class SettingsForm : Form
         FormBorderStyle = FormBorderStyle.None;
         BackColor = Surface;
         DoubleBuffered = true;
+        _savedNotice.Tick+=(_,_)=>{ _savedNotice.Stop(); Invalidate(true); };
         Fit(DeviceDpi,Screen.FromPoint(Cursor.Position).WorkingArea);
         DpiChanged += (_,e) => Fit(e.DeviceDpiNew,Screen.FromRectangle(e.SuggestedRectangle).WorkingArea);
     }
@@ -121,7 +122,10 @@ public sealed partial class SettingsForm : Form
         else BuildStyle();
 
         ActionButton(T("取消","Cancel"),446,471,82,false,Close);
-        ActionButton(T("保存","Save"),540,471,98,true,SaveAndClose);
+        Add(T("保存","Save"),540,471,98,32,(g,over)=>{
+            Box(g,new(0,0,98,32),8,_savedNotice.Enabled ? Mint : over ? Color.LightCyan : Ice);
+            Label(g,_savedNotice.Enabled ? T("已保存","Saved") : T("保存","Save"),0,16,98,14,Surface,true,Center);
+        },SaveChanges);
         ResumeLayout();
         Invalidate(true);
     }
@@ -326,47 +330,76 @@ public sealed partial class SettingsForm : Form
         });
     }
 
-    internal void CommitDraft()
+    internal void CommitDraft() => ApplyDraft(_live);
+
+    private void ApplyDraft(Settings target)
     {
         if (_orderChanged)
         {
-            foreach (var item in _live.MonitorItems)
+            foreach (var item in target.MonitorItems)
             {
                 int i=_slots.IndexOf(item.Key);
                 item.VisibleInTaskbar=i>=0;
                 if (i>=0) item.TaskbarSortIndex=i+1;
             }
             _draft.TaskbarSingleLine=false;
-            _live.ShowTaskbar=_slots.Count>0;
-            if (!_live.ShowTaskbar) _live.HideTrayIcon=false;
+            target.ShowTaskbar=_slots.Count>0;
+            if (!target.ShowTaskbar) target.HideTrayIcon=false;
         }
-        _live.HoverKeys=_hover.ToArray();
+        target.HoverKeys=_hover.ToArray();
         if (_hover.Count==0) _draft.TaskbarHoverShowAll=false;
-        _live.PreferredCpuFan=_draft.PreferredCpuFan;
-        _live.PreferredCpuPump=_draft.PreferredCpuPump;
-        _live.PreferredCaseFan=_draft.PreferredCaseFan;
-        _live.PreferredMoboTemp=_draft.PreferredMoboTemp;
-        _live.AutoStart=_draft.AutoStart;
-        _live.RefreshMs=_draft.RefreshMs;
-        _live.UseIntegratedGpuFallback=_draft.UseIntegratedGpuFallback;
-        _live.EnableDialStrip=_draft.EnableDialStrip;
-        _live.TaskbarSingleLine=_draft.TaskbarSingleLine;
-        _live.MemoryDisplayMode=_draft.MemoryDisplayMode;
-        _live.TaskbarHoverShowAll=_draft.TaskbarHoverShowAll;
-        _live.HoverScalePercent=_draft.HoverScalePercent;
-        _live.TaskbarAlignLeft=_draft.TaskbarAlignLeft;
-        _live.PreferredGpu=_draft.PreferredGpu;
-        _live.PreferredDisk=_draft.PreferredDisk;
-        _live.PreferredNetwork=_draft.PreferredNetwork;
+        target.PreferredCpuFan=_draft.PreferredCpuFan;
+        target.PreferredCpuPump=_draft.PreferredCpuPump;
+        target.PreferredCaseFan=_draft.PreferredCaseFan;
+        target.PreferredMoboTemp=_draft.PreferredMoboTemp;
+        target.AutoStart=_draft.AutoStart;
+        target.RefreshMs=_draft.RefreshMs;
+        target.UseIntegratedGpuFallback=_draft.UseIntegratedGpuFallback;
+        target.EnableDialStrip=_draft.EnableDialStrip;
+        target.TaskbarSingleLine=_draft.TaskbarSingleLine;
+        target.MemoryDisplayMode=_draft.MemoryDisplayMode;
+        target.TaskbarHoverShowAll=_draft.TaskbarHoverShowAll;
+        target.HoverScalePercent=_draft.HoverScalePercent;
+        target.TaskbarAlignLeft=_draft.TaskbarAlignLeft;
+        target.PreferredGpu=_draft.PreferredGpu;
+        target.PreferredDisk=_draft.PreferredDisk;
+        target.PreferredNetwork=_draft.PreferredNetwork;
     }
 
-    private void SaveAndClose()
+    private readonly System.Windows.Forms.Timer _savedNotice=new() { Interval=1400 };
+
+    private void SaveChanges()
     {
-        bool autoChange = _live.AutoStart!=_draft.AutoStart;
+        bool autoChange=_live.AutoStart!=_draft.AutoStart;
+        bool visibilityChange=_orderChanged && _live.ShowTaskbar!=(_slots.Count>0);
+        // Stage from the current live settings so sensor records updated since opening are kept.
+        var candidate=_live.DeepClone();
+        ApplyDraft(candidate);
+        if (!candidate.TrySave(out var error))
+        {
+            MessageBox.Show(this,T("保存失败，请检查配置文件。","Unable to save the settings.")+
+                Environment.NewLine+error,Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            return;
+        }
         CommitDraft();
-        _live.Save();
-        if (_ui != null) AppActions.ApplyAllSettings(_live,_main,_ui,autoChange);
-        Close();
+        _orderChanged=false;
+        if (_ui!=null)
+        {
+            if (autoChange) AppActions.ApplyAutoStart(_live);
+            AppActions.ApplyMonitorLayout(_ui,_main,false);
+            if (visibilityChange) AppActions.ApplyVisibility(_live,_main);
+        }
+
+        // Keep focus, the search box, filters and the current page intact.
+        _savedNotice.Stop();
+        _savedNotice.Start();
+        Invalidate(true);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _savedNotice.Dispose();
+        base.Dispose(disposing);
     }
 
     protected override bool ProcessCmdKey(ref Message msg,Keys keyData)
@@ -378,7 +411,7 @@ public sealed partial class SettingsForm : Form
             Close();
             return true;
         }
-        if (keyData==(Keys.Control|Keys.S)) { SaveAndClose(); return true; }
+        if (keyData==(Keys.Control|Keys.S)) { SaveChanges(); return true; }
         return base.ProcessCmdKey(ref msg,keyData);
     }
 

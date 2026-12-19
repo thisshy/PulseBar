@@ -124,6 +124,7 @@ namespace LiteMonitor
 
         public void RebuildLayout()
         {
+            _timer.Interval = Math.Max(80, _cfg.RefreshMs);
             BuildMetrics();
             BuildHorizontalColumns(); 
             _layoutDirty = true;

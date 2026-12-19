@@ -8,6 +8,7 @@ static void Check(bool pass, string info)
     if (!pass) throw new InvalidOperationException(info);
 }
 
+if (args is ["--storage"]) { PersistenceCheck.Run(); return; }
 if (args is ["--hardware"]) { HardwareCheck.Run(); return; }
 
 Check(Radeon780M.ClockMHz(800_000_000)==800 && Radeon780M.ClockMHz(800)==800 && Radeon780M.ClockMHz(0)==null, "GPU clock units");

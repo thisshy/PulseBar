@@ -15,11 +15,11 @@ namespace LiteMonitor.src.Core
 
     public class HardwareHistoryPoint
     {
-        public DateTime Time { get; set; }
-        public Dictionary<string, HardwareHistoryValue> Values { get; set; } = new Dictionary<string, HardwareHistoryValue>();
+        public DateTime Time { get; init; }
+        public MinuteValues Values { get; init; } = new(0);
     }
 
-    public class HardwareHistoryValue
+    public struct HardwareHistoryValue
     {
         public float Avg { get; set; }
         public float Max { get; set; }
@@ -54,7 +54,7 @@ namespace LiteMonitor.src.Core
         private static readonly Dictionary<string, Accumulator> _currentBucket = new Dictionary<string, Accumulator>(StringComparer.OrdinalIgnoreCase);
         private static bool _saveRunning;
 
-        public static HardwareHistoryData Data { get; private set; } = new HardwareHistoryData();
+        private static HardwareHistoryData Data { get; set; } = new HardwareHistoryData();
 
         public static IEnumerable<string> SupportedKeys => _supportedKeys;
 
@@ -64,13 +64,11 @@ namespace LiteMonitor.src.Core
             {
                 var loaded = TryLoadFile(_filePath) ?? TryLoadFile(_backupPath) ?? new HardwareHistoryData();
                 loaded.Points ??= new List<HardwareHistoryPoint>();
-                foreach (var point in loaded.Points)
-                {
-                    point.Values ??= new Dictionary<string, HardwareHistoryValue>();
-                }
+                loaded.Points.RemoveAll(p=>p==null || p.Values==null);
                 lock (_dataLock)
                 {
                     Data = loaded;
+                    _lastSaveTime = DateTime.Now;
                     TrimUnsafe(DateTime.Now);
                 }
             }
@@ -135,7 +133,6 @@ namespace LiteMonitor.src.Core
             {
                 var result = Data.Points
                     .Where(p => p.Time >= from)
-                    .Select(ClonePoint)
                     .ToList();
 
                 var pending = BuildCurrentPointUnsafe();
@@ -144,7 +141,8 @@ namespace LiteMonitor.src.Core
                     result.Add(pending);
                 }
 
-                return result.OrderBy(p => p.Time).ToList();
+                result.Sort((a,b)=>a.Time.CompareTo(b.Time));
+                return result;
             }
         }
 
@@ -155,29 +153,20 @@ namespace LiteMonitor.src.Core
 
         private static void SaveCore(bool flushPending)
         {
-            HardwareHistoryData snapshot;
-            lock (_dataLock)
-            {
-                if (flushPending)
-                {
-                    FlushCurrentBucketUnsafe();
-                }
-                TrimUnsafe(DateTime.Now);
-                snapshot = CloneDataUnsafe();
-                if (!flushPending)
-                {
-                    var pending = BuildCurrentPointUnsafe();
-                    if (pending != null) snapshot.Points.Add(pending);
-                }
-            }
-
+            // Serialize writes, including shutdown, before taking a snapshot.
+            // Never hold the sampling lock while writing to disk.
             lock (_ioLock)
             {
-                try
+                HardwareHistoryData snapshot;
+                lock (_dataLock)
                 {
-                    string json = JsonSerializer.Serialize(snapshot);
-                    AtomicWrite(json);
+                    if (flushPending) FlushCurrentBucketUnsafe();
+                    TrimUnsafe(DateTime.Now);
+                    snapshot = new HardwareHistoryData { Points = new(Data.Points) };
+                    if (!flushPending && BuildCurrentPointUnsafe() is { } pending)
+                        snapshot.Points.Add(pending);
                 }
+                try { AtomicWrite(snapshot); }
                 catch (Exception ex)
                 {
                     Debug.WriteLine($"[HardwareHistoryLogger] 保存硬件趋势失败: {ex.Message}");
@@ -220,8 +209,8 @@ namespace LiteMonitor.src.Core
             try
             {
                 if (!File.Exists(path)) return null;
-                string json = File.ReadAllText(path);
-                return JsonSerializer.Deserialize<HardwareHistoryData>(json);
+                using var input = File.OpenRead(path);
+                return JsonSerializer.Deserialize<HardwareHistoryData>(input);
             }
             catch (Exception ex)
             {
@@ -244,11 +233,11 @@ namespace LiteMonitor.src.Core
         {
             if (_currentMinute == DateTime.MinValue || _currentBucket.Count == 0) return null;
 
-            var point = new HardwareHistoryPoint { Time = _currentMinute };
+            var point = new HardwareHistoryPoint { Time = _currentMinute, Values = new(_currentBucket.Count) };
             foreach (var kv in _currentBucket)
             {
                 if (kv.Value.Count <= 0) continue;
-                point.Values[kv.Key] = kv.Value.ToValue();
+                point.Values.Add(kv.Key, kv.Value.ToValue());
             }
 
             return point.Values.Count > 0 ? point : null;
@@ -258,32 +247,6 @@ namespace LiteMonitor.src.Core
         {
             DateTime cutoff = now - _retention;
             Data.Points.RemoveAll(p => p.Time < cutoff);
-        }
-
-        private static HardwareHistoryData CloneDataUnsafe()
-        {
-            return new HardwareHistoryData
-            {
-                Points = Data.Points.Select(ClonePoint).ToList()
-            };
-        }
-
-        private static HardwareHistoryPoint ClonePoint(HardwareHistoryPoint p)
-        {
-            return new HardwareHistoryPoint
-            {
-                Time = p.Time,
-                Values = (p.Values ?? new Dictionary<string, HardwareHistoryValue>()).ToDictionary(
-                    kv => kv.Key,
-                    kv => new HardwareHistoryValue
-                    {
-                        Avg = kv.Value.Avg,
-                        Max = kv.Value.Max,
-                        Min = kv.Value.Min,
-                        Count = kv.Value.Count
-                    },
-                    StringComparer.OrdinalIgnoreCase)
-            };
         }
 
         private static void SaveAsync()
@@ -304,13 +267,14 @@ namespace LiteMonitor.src.Core
             });
         }
 
-        private static void AtomicWrite(string json)
+        private static void AtomicWrite(HardwareHistoryData snapshot)
         {
             string? dir = Path.GetDirectoryName(_filePath);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
 
-            File.WriteAllText(_tempPath, json);
+            using (var output = File.Create(_tempPath))
+                JsonSerializer.Serialize(output,snapshot);
 
             if (File.Exists(_filePath))
             {
