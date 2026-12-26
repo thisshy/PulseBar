@@ -43,6 +43,7 @@
     </ItemGroup>
 	<ItemGroup>
 		<Content Include="resources\assets\LiteMonitorFPS.exe" Link="resources\LiteMonitorFPS.exe" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="LICENSE" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="THIRD-PARTY-NOTICES.md" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="使用说明(必读).txt">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>

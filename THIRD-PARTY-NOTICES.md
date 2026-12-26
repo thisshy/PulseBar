@@ -26,7 +26,23 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## Components
+## PresentMon
+
+Copyright (C) 2017-2021 Intel Corporation
+
+The frame-rate helper at `resources/assets/LiteMonitorFPS.exe` is the unmodified
+[PresentMon 1.9.2 x64 executable](https://github.com/GameTechDev/PresentMon/releases/tag/v1.9.2)
+under a different filename. The MIT permission and warranty notice above
+also applies to this component. See the [original license](https://github.com/GameTechDev/PresentMon/blob/v1.9.2/LICENSE.txt).
+
+## PawnIO
+
+The original [PawnIO installer, version 2.2.0](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0)
+is included in the source tree. The [PawnIO driver](https://github.com/namazso/PawnIO)
+and its installer retain their own licenses. The repository's MIT license
+does not cover these binaries.
+
+## Other components
 
 LibreHardwareMonitorLib 0.9.6 is used under MPL 2.0. Its source is available at
 https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/v0.9.6

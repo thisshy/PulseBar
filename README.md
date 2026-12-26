@@ -1,70 +1,101 @@
-<p align="center"><img src="docs/icon.png" width="88" alt="PulseBar"></p>
+<p align="center">
+  <img src="docs/readme/hero-zh.png" width="100%" alt="PulseBar · Windows 任务栏硬件监控。上排为 CPU 温度、GPU 使用率、内存和上传速度，下排为 CPU 功耗、GPU 功耗、磁盘温度和下载速度。">
+</p>
 
-<h1 align="center">PulseBar</h1>
-<p align="center">Windows 桌面与任务栏硬件监控</p>
-<p align="center"><a href="https://github.com/thisshy/PulseBar/releases/latest">下载 Windows x64 版</a> · <a href="README.en.md">English</a> · <a href="THIRD-PARTY-NOTICES.md">第三方许可</a></p>
+<p align="center">
+  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.8.5/PulseBar-v1.8.5-windows-x64.zip"><img src="docs/readme/download-zh.png" height="38" alt="下载 PulseBar v1.8.5 · Windows x64 压缩包"></a>
+  <a href="https://github.com/thisshy/PulseBar/releases"><img src="docs/readme/releases-zh.png" height="38" alt="版本记录"></a>
+  <a href="README.en.md"><img src="docs/readme/language-zh.png" height="38" alt="English"></a>
+</p>
 
-<p align="center"><img src="docs/taskbar.png" width="576" alt="极简双行任务栏，显示八项读数"></p>
+**PulseBar** 把常看的硬件读数放进 Windows 任务栏。默认两行显示八项数据，鼠标悬停就能看更多。你可以从 **32 项指标**中任选，给任务栏和浮窗分别排好顺序。
 
-PulseBar 把处理器温度、显卡负载、功耗、内存、磁盘温度和实时网速放进 Windows 任务栏。工作时可以直接看读数，排查性能问题时可以打开历史曲线，回看负载和温度的变化。
+## 快速开始
 
-## 任务栏读数
+1. 安装 [.NET 8 桌面运行时](https://dotnet.microsoft.com/zh-cn/download/dotnet/8.0)，选择 **.NET Desktop Runtime → Windows x64**。已安装可以跳过。
+2. 从 [最新版本](https://github.com/thisshy/PulseBar/releases/latest) 下载 `windows-x64.zip` 结尾的压缩包，完整解压到固定、可写的文件夹。
+3. 运行 `PulseBar.exe`，允许管理员权限。首次启动会检查 PawnIO 驱动，按提示安装或重启即可。
 
-| 区域 | 上排 | 下排 |
-| --- | --- | --- |
-| 蓝色处理器 | CPU 温度 | 处理器封装功耗 |
-| 紫色显卡 | GPU 使用率 | 显卡功耗 |
-| 绿色存储 | 已用内存 | 磁盘温度 |
-| 橙色网络 | 上传速率 | 下载速率 |
+右键任务栏读数或托盘图标，打开 **设置面板**。按 <kbd>Ctrl</kbd> + <kbd>F</kbd> 搜索指标，按 <kbd>Ctrl</kbd> + <kbd>S</kbd> 保存后可以留在当前页继续调整。
 
-<p align="center"><img src="docs/desktop.png" width="576" alt="直接读取显卡功耗的桌面示例"></p>
+## 常看的放在任务栏，偶尔看的放进浮窗
 
-以上为渲染示例。默认八项在任务栏高度为 80 像素时面板宽 576 像素，高度为 40 像素时宽 288 像素。拖动卡片后保留双行配色。CPU 和 GPU 各用一个标签，上下两行的读数字号相同。拆开排列时，每项单独显示标签。单行或竖向任务栏使用通用布局。
+想知道风扇什么时候加速？把 CPU 温度和功耗留在任务栏，风扇转速和 CPU 频率放进浮窗。鼠标停留约 0.4 秒，就能对照这几项读数。
 
-## 设置与悬停详情
+<p align="center">
+  <img src="docs/readme/views-zh.png" width="100%" alt="左侧是可按类别筛选的 32 项监控设置，右侧是悬停浮窗，显示开机时长、频率、温度、功耗和网速等示例读数。">
+</p>
 
-<p align="center"><img src="docs/settings.png" width="560" alt="深色监控卡片设置界面">　<img src="docs/popup.png" width="196" alt="纯数值悬停浮窗"></p>
+- **调整布局**　在「排列」里拖动卡片交换位置。任务栏每列两项，选奇数项时最后一项独占一列。默认八项在 40 像素高的任务栏中占 288 像素宽。
+- **选对设备**　在「传感器」里指定显卡、磁盘、网卡和风扇来源。多块硬盘或多个网络连接时，可以只看关心的那一个。
+- **回看变化**　右键打开「监控历史」，查看最近七天的温度、负载、频率、功耗和帧率趋势。上传下载总量在「历史流量统计」里。
 
-- **任务栏**　直接勾选需要的监控项，再次单击即可取消。默认八项，数量随选择变化，每两项一列，最后一项可独占一列。清空时隐藏任务栏面板，可从托盘重新开启。按 Ctrl+F 可搜索。
-- **浮窗**　独立勾选内容，支持复制当前任务栏的选择、恢复默认、全选和清空。
-- **排列**　将卡片拖到另一张上交换位置。任务栏和浮窗分别排序。
-- **传感器**　选择显卡、磁盘、网卡、CPU 风扇、水泵、机箱风扇和主板温度来源。核显补充读取只影响当前设备。
-- **常规**　设置刷新间隔和开机启动，切换极简双行布局、内存单位、悬停详情和任务栏对齐方向。浮窗提供 85%、100%、115% 三档大小。
+<details>
+<summary><b>查看全部 32 项指标</b></summary>
 
-点击「保存」或按 Ctrl+S 后，按钮短暂显示「已保存」。当前页面、搜索和筛选保持不变，可继续修改。取消或关闭只会丢弃最后一次保存后的改动。移到任务栏面板上停留约 0.4 秒，浮窗默认显示开机时长和九项实时数值。超过 12 行读数时自动分两列。缺少读数时显示横线。电池、风扇、水泵等项目取决于设备实际提供的传感器。
+| 类别 | 可选指标 |
+| --- | --- |
+| CPU | 使用率、温度、频率、功耗、电压、风扇、水泵 |
+| GPU | 使用率、温度、频率、功耗、风扇、显存占用 |
+| 硬件 | 内存占用、实时帧率、主板温度、机箱风扇 |
+| 磁盘与网络 | 磁盘温度、读取、写入、上传速度、下载速度、今日上传、今日下载 |
+| 电池 | 电量、功耗、电压、电流 |
+| 系统 | 主机名、系统时间、开机时长、内网 IP |
 
-<p align="center"><img src="docs/order.png" width="630" alt="任务栏排列"></p>
+指标能否读到取决于设备、驱动和固件。名称会随传感器来源变化。
 
-## 开始使用
+</details>
 
-1. 安装 Windows x64 版 [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)，将发布包完整解压到固定目录。
-2. 运行 `PulseBar.exe`。部分硬件传感器需要管理员权限及 PawnIO 驱动。
-3. 右键任务栏面板或托盘图标，选择设置、监控历史、流量统计或退出。设置中可单独开关核显补充读取。
+## 读数与设置
 
-**台式机和笔记本默认使用标准硬件传感器。** 如果温度和功耗都能正常显示，保持默认设置即可。部分集成显卡可在「设置 → 传感器」中开启“核显补充读取”。程序优先使用硬件库返回的有效读数，仅在读数缺失且适配器匹配时使用补充数据。
+<details>
+<summary><b>读数显示横线，或者功耗前有 ≈，是什么意思？</b></summary>
 
-在固件明确提供风扇转速的设备上，标准读数缺失时还可读取系统风扇 1 和 2。两个编号代表固件通道，不能据此判断风扇对应的芯片。具体实现参考 [Lenovo 风扇读数接口](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/lenovo/wmi-other.c) 和 [Windows 图形引擎频率接口](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/d3dkmthk/ns-d3dkmthk-_d3dkmt_node_perfdata)。
+**—** 表示当前拿不到有效读数。先检查驱动和「传感器」中选择的设备。
 
-任务栏功耗只显示数值与 W。悬停详情中功耗旁的 **≈** 表示估算值。集成显卡和 CPU 可能共用供电，封装功耗通常已包含核显，两个瓦数不能直接相加。无可用读数时显示横线。
+默认使用标准传感器。部分搭载 Ryzen 7 8845H 和 Radeon 780M 的设备缺少核显读数时，可在「传感器」中开启「核显补充读取」。这个开关只影响当前设备。
 
-## 资源占用与记录
+浮窗中的 **≈** 表示估算值，任务栏只显示数字和单位。CPU 封装功耗通常已经包含核显消耗，不能直接把两项相加。
 
-监控历史保留七天，沿用原来的 JSON 文件格式。分钟记录在内存中紧凑存放，保存时分段写入临时文件，完成后保留上一版备份并替换原文件。帧率检测只在第一次使用时初始化，Windows 性能计数器根据硬件和 SMB 流量设置分别加载。
+</details>
 
-## 升级与配置
+<details>
+<summary><b>系统风扇 1 和 2 分别对应哪里？</b></summary>
 
-本项目由 [thisshy/PulseBar](https://github.com/thisshy/PulseBar) 的 `main` 分支维护。程序不自动检查外部软件更新。升级前退出程序，保留 `settings.json`、`HardwareHistory.json`、`TrafficHistory.json`和自定义主题。每台设备独立保存配置，发布包不会携带个人数据。
+在部分联想设备上，常规风扇读数缺失时，PulseBar 会读取固件提供的转速。编号代表固件通道，不能据此判定左右位置或对应的芯片。详见[风扇读取实现](src/System/HardwareServices/FirmwareFans.cs)。
 
-## 开发
+</details>
 
-使用 Windows、.NET SDK 和 PowerShell。在仓库根目录运行以下命令。
+<details>
+<summary><b>怎么升级并保留原来的布局？</b></summary>
+
+先从托盘菜单退出 PulseBar，再把新版本解压到原目录。升级或换机前备份以下文件和自定义主题。
+
+| 文件 | 内容 |
+| --- | --- |
+| `settings.json` | 显示项目、排列和设备选择 |
+| `HardwareHistory.json` | 硬件读数历史 |
+| `TrafficHistory.json` | 网络流量记录 |
+
+换机后请重新核对网卡、磁盘和风扇来源。
+
+</details>
+
+## 从源码构建
+
+在 Windows x64 上安装 [.NET SDK](https://dotnet.microsoft.com/download/dotnet)（8 或更高版本）和 .NET 8 桌面运行时，在仓库根目录打开 PowerShell。
 
 ```powershell
 dotnet run --project tests/PulseBar.Checks.csproj -c Release -- ./bin/checks
-dotnet publish PulseBar.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ./bin/release
+dotnet publish PulseBar.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ./bin/publish
 ```
 
-- [任务栏绘制](src/UI/DialStrip.cs)
-- [指标读取和传感器选择](src/System/HardwareServices/HardwareValueProvider.cs)
-- [界面与默认配置测试](tests/Program.cs)
-- [第三方软件和许可声明](THIRD-PARTY-NOTICES.md)
+第一条命令运行检查并生成界面预览，第二条命令把可运行的文件发布到 `bin/publish`。分发时请保留整个目录。
+
+[任务栏绘制](src/UI/DialStrip.cs) · [指标定义](src/Core/MetricCatalog.cs) · [传感器读取](src/System/HardwareServices/HardwareValueProvider.cs) · [测试用例](tests/Program.cs)
+
+## 反馈与许可
+
+遇到问题可以[提交 Issue](https://github.com/thisshy/PulseBar/issues/new)。请附上 PulseBar 版本、Windows 版本、相关硬件和复现步骤，截图时遮住主机名和内网 IP。
+
+PulseBar 采用 [MIT 许可证](LICENSE)。第三方代码和组件的版权、来源与许可见[第三方声明](THIRD-PARTY-NOTICES.md)。
