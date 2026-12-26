@@ -45,6 +45,8 @@ namespace LiteMonitor
 
         // ====== 任务栏 ======
         public bool ShowTaskbar { get; set; } = true;
+        public bool LightAppearance { get; set; }
+        public bool InterfaceEffects { get; set; } = true;
         public bool EnableDialStrip { get; set; } = true;
         public bool UseIntegratedGpuFallback { get; set; } = false;
         // ★★★ 新增：横条模式是否跟随任务栏布局？ ★★★

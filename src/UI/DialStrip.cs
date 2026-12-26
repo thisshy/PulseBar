@@ -1,6 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using LiteMonitor.src.Core;
+using Art=LiteMonitor.src.UI.PanelArt;
 
 namespace LiteMonitor;
 
@@ -11,12 +12,12 @@ internal static class DialStrip
         ["CPU.Temp", "CPU.Power", "GPU.Load", "GPU.Power", "MEM.Load", "DISK.Temp", "NET.Up", "NET.Down"];
     private const int ColumnWidth = 144;
     private const int DesignHeight = 80;
-    private static readonly Color Ice = Color.FromArgb(122, 218, 253);
-    private static readonly Color Lilac = Color.FromArgb(193, 165, 255);
-    private static readonly Color Mint = Color.FromArgb(128, 229, 201);
-    private static readonly Color Amber = Color.FromArgb(255, 207, 142);
-    private static readonly Color White = Color.FromArgb(246, 248, 255);
-    private static readonly Color Unit = Color.FromArgb(199, 212, 232);
+    private static Color Ice => Art.Light ? Art.Ice : Color.FromArgb(122, 218, 253);
+    private static Color Lilac => Art.Light ? Art.Lilac : Color.FromArgb(193, 165, 255);
+    private static Color Mint => Art.Light ? Art.Mint : Color.FromArgb(128, 229, 201);
+    private static Color Amber => Art.Light ? Art.Amber : Color.FromArgb(255, 207, 142);
+    private static Color White => Art.Light ? Art.Title : Color.FromArgb(246, 248, 255);
+    private static Color Unit => Art.Light ? Art.Muted : Color.FromArgb(199, 212, 232);
 
     internal static bool Matches(List<Column> cols)
     {
@@ -58,11 +59,11 @@ internal static class DialStrip
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             using var bg = new LinearGradientBrush(new Rectangle(-1,-1,span+2,82), Color.Black, Color.Black, 14f);
             bg.InterpolationColors = new ColorBlend {
-                Colors = [Color.FromArgb(23,40,60),Color.FromArgb(30,27,49),Color.FromArgb(37,31,56),Color.FromArgb(19,40,59)],
+                Colors = Art.Light ? [Color.FromArgb(230,245,253),Color.FromArgb(244,242,255),Color.FromArgb(240,247,254),Color.FromArgb(229,245,248)] : [Color.FromArgb(23,40,60),Color.FromArgb(30,27,49),Color.FromArgb(37,31,56),Color.FromArgb(19,40,59)],
                 Positions = [0, .33f, .67f, 1]
             };
             g.FillRectangle(bg, -1, -1, span+2, 82);
-            using var divider = new Pen(Color.FromArgb(39, Color.White));
+            using var divider = new Pen(Color.FromArgb(42, White));
             for (int j = 1; j < cols.Count; ++j) g.DrawLine(divider, j*ColumnWidth, 15, j*ColumnWidth, 65);
             for (int i = 0; i < cols.Count; i++)
             {
@@ -135,9 +136,9 @@ internal static class DialStrip
             return;
         }
         string label=MetricCatalog.Compact(item.Key,zh);
-        Text(g,label,x+5,y,41,16,tint,StringAlignment.Near,zh ? "Microsoft YaHei UI" : "Segoe UI");
+        Text(g,label,x+4,y,40,16,tint,StringAlignment.Near,zh ? "Microsoft YaHei UI" : "Segoe UI");
         bool wide=MetricUtils.GetType(item.Key) is MetricType.DataSpeed or MetricType.RPM or MetricType.FPS;
-        Readout(g,item,x+47,x+(wide ? 94 : 103),y,22,15,wide ? 44 : 35);
+        Readout(g,item,x+48,x+(wide ? 96 : 103),y,22,15,wide ? 42 : 35);
     }
 
     private static void Pair(Graphics g, Column col, int x, Color tint, string? sharedLabel)

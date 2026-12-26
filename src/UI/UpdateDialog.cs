@@ -9,7 +9,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Security.Principal;
-using System.Net.Security; // For SslClientAuthenticationOptions
 using LiteMonitor.src.Core; // 修复: 引用 Settings 类
 
 namespace LiteMonitor
@@ -34,7 +33,7 @@ namespace LiteMonitor
         private readonly Settings _settings;
         
         private CancellationTokenSource? _cts;
-        private Stopwatch _speedWatch;
+        private Stopwatch _speedWatch=new();
         private bool IsChinese => _settings?.Language?.ToLower() == "zh";
 
         public UpdateDialog(DownloadContext context, Settings settings)
@@ -48,7 +47,7 @@ namespace LiteMonitor
             _sortedUrls = new List<string>(_context.Urls);
 
             // 初始化 UI
-            this.Text = IsChinese ? $"PulseBar - {_context.Title}" : $"PulseBar - {_context.Title}";
+            Text = $"PulseBar   ·   {_context.Title}";
             lblVersion.Text = _context.VersionLabel;
             
             // 富文本设置 (必须在设置文本之前/之间正确处理)
@@ -89,9 +88,10 @@ namespace LiteMonitor
             try
             {
                 // 使用默认浏览器打开链接
+                if (!Uri.TryCreate(e.LinkText,UriKind.Absolute,out var uri) || uri.Scheme!="https") return;
                 Process.Start(new ProcessStartInfo
                 {
-                    FileName = e.LinkText,
+                    FileName = uri.AbsoluteUri,
                     UseShellExecute = true
                 });
             }
@@ -131,6 +131,8 @@ namespace LiteMonitor
                     return;
                 }
                 _cts.Cancel();
+                e.Cancel=true;
+                return;
             }
             base.OnFormClosing(e);
         }
@@ -218,15 +220,7 @@ namespace LiteMonitor
                             : $"Connecting to server...";
 
                         // 4. 配置 HttpClient (支持 SSL Bypass 和超时)
-                        var handler = new SocketsHttpHandler
-                        {
-                            SslOptions = new SslClientAuthenticationOptions
-                            {
-                                RemoteCertificateValidationCallback = delegate { return true; }
-                            }
-                        };
-
-                        using var http = new HttpClient(handler)
+                        using var http = new HttpClient()
                         { 
                             Timeout = TimeSpan.FromMinutes(10) 
                         };
@@ -240,6 +234,8 @@ namespace LiteMonitor
                             throw new HttpRequestException($"HTTP Error: {resp.StatusCode}");
                         }
 
+                        progress.Style=ProgressBarStyle.Continuous;
+                        progress.Value=0;
                         long totalBytes = resp.Content.Headers.ContentLength ?? -1;
                         
                         // 6. 流式下载
@@ -351,6 +347,7 @@ namespace LiteMonitor
                 btnCancel.Enabled = true;
                 btnCancel.Text = isZh ? "关闭" : "Close"; // 失败时也应显示"关闭"
                 progress.Value = 0;
+                progress.Style = ProgressBarStyle.Blocks;
             }
             finally
             {
@@ -463,25 +460,5 @@ namespace LiteMonitor
             catch { /* 忽略清理错误 */ }
         }
 
-        protected override void OnLoad(EventArgs e)
-        {
-            base.OnLoad(e);
-            CenterTitles();
-        }
-
-        private void CenterTitles()
-        {
-            // 确保控件已创建
-            if (label1 != null)
-            {
-                // 计算水平居中位置: (窗口宽度 - 控件宽度) / 2
-                label1.Left = (this.ClientSize.Width - label1.Width) / 2;
-            }
-
-            if (lblVersion != null)
-            {
-                lblVersion.Left = (this.ClientSize.Width - lblVersion.Width) / 2;
-            }
-        }
     }
 }

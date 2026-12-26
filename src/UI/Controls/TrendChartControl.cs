@@ -1,3 +1,4 @@
+using static LiteMonitor.src.UI.PanelArt;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -28,11 +29,18 @@ namespace LiteMonitor
 
     public class TrendChartControl : Control
     {
-        private readonly Color _gridColor = Color.FromArgb(58, 58, 58);
-        private readonly Color _axisColor = Color.FromArgb(95, 95, 95);
-        private readonly Color _textColor = Color.FromArgb(220, 220, 220);
-        private readonly Color _dimTextColor = Color.FromArgb(145, 145, 145);
-        private readonly Color _tooltipBack = Color.FromArgb(235, 38, 38, 38);
+        private static Color _gridColor=>SoftLine;
+        private static Color _axisColor=>Edge;
+        private static Color _textColor=>LiteMonitor.src.UI.PanelArt.Title;
+        private static Color _dimTextColor=>Muted;
+        private readonly List<TrendChartSeries> _visible=[];
+        private DateTime[] _times=[];
+        private Bitmap? _layer;
+        private Rectangle _plot;
+        private (float Min,float Max) _range;
+        private DateTime _start,_end;
+        private float? _threshold;
+        private string _title="", _empty="暂无历史数据";
         private readonly List<TrendChartSeries> _series = new List<TrendChartSeries>();
         private readonly HashSet<string> _hiddenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<LegendHit> _legendHits = new List<LegendHit>();
@@ -41,17 +49,41 @@ namespace LiteMonitor
         private string? _highlightKey;
         private int _legendRows = 1;
 
-        public float? Threshold { get; set; }
-        public string Title { get; set; } = "";
-        public string EmptyText { get; set; } = "暂无历史数据";
+        public float? Threshold { get=>_threshold; set {if(_threshold!=value){_threshold=value;ResetLayer();}} }
+        public string Title {get=>_title;set {if(_title!=value){_title=value;ResetLayer();}}}
+        public string EmptyText {get=>_empty;set {if(_empty!=value){_empty=value;ResetLayer();}}}
         public string? HighlightKey => _highlightKey;
 
         public TrendChartControl()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.FromArgb(38, 38, 38);
+            BackColor = Sheet;
             ForeColor = _textColor;
             Font = new Font("Microsoft YaHei UI", 9F);
+        }
+
+        private void ResetLayer()
+        {
+            _layer?.Dispose();
+            _layer=null;
+            Invalidate();
+        }
+
+        private void IndexTimes()
+        {
+            _visible.Clear();
+            _visible.AddRange(_series.Where(s=>!_hiddenKeys.Contains(s.Key)));
+            _times=_visible.SelectMany(s=>s.Points).Select(v=>v.Time).Distinct().Order().ToArray();
+            if(_hoverTime.HasValue && Array.BinarySearch(_times,_hoverTime.Value)<0) _hoverTime=null;
+            ResetLayer();
+        }
+
+        protected override void OnSizeChanged(EventArgs e) {base.OnSizeChanged(e);ResetLayer();}
+        protected override void OnFontChanged(EventArgs e) {base.OnFontChanged(e);ResetLayer();}
+        protected override void Dispose(bool disposing)
+        {
+            if(disposing){_layer?.Dispose();_layer=null;}
+            base.Dispose(disposing);
         }
 
         public void SetSeries(IEnumerable<TrendChartSeries> series)
@@ -65,8 +97,8 @@ namespace LiteMonitor
                 _highlightKey = null;
             }
 
-            _hoverTime = null;
-            Invalidate();
+            if(_series.Count>0 && _series.All(s=>_hiddenKeys.Contains(s.Key))) _hiddenKeys.Clear();
+            IndexTimes();
         }
 
         public void SetHighlightedSeries(string? key)
@@ -75,15 +107,15 @@ namespace LiteMonitor
             {
                 if (_highlightKey == null) return;
                 _highlightKey = null;
-                Invalidate();
+                ResetLayer();
                 return;
             }
 
-            _hiddenKeys.Remove(key);
+            if(_hiddenKeys.Remove(key)) IndexTimes();
             if (_highlightKey != null && _highlightKey.Equals(key, StringComparison.OrdinalIgnoreCase)) return;
 
             _highlightKey = key;
-            Invalidate();
+            ResetLayer();
         }
 
         protected override void OnMouseClick(MouseEventArgs e)
@@ -95,7 +127,7 @@ namespace LiteMonitor
             if (legendKey == null) return;
 
             bool isHidden = _hiddenKeys.Contains(legendKey);
-            if (!isHidden && GetVisibleSeries().Count <= 1) return;
+            if (!isHidden && _visible.Count <= 1) return;
 
             if (isHidden)
             {
@@ -109,113 +141,73 @@ namespace LiteMonitor
             }
 
             _hoverTime = null;
-            Invalidate();
+            IndexTimes();
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-
-            if (HitTestLegend(e.Location) != null)
+            var legend=HitTestLegend(e.Location);
+            Cursor=legend==null ? Cursors.Default : Cursors.Hand;
+            DateTime? time=null;
+            if(_layer!=null && _times.Length>0 && legend==null && _plot.Contains(e.Location))
             {
-                Cursor = Cursors.Hand;
-                if (_hoverTime.HasValue)
+                var wanted=_start.AddTicks((long)((double)(e.X-_plot.Left)/_plot.Width*(_end-_start).Ticks));
+                int idx=Array.BinarySearch(_times,wanted);
+                if (idx<0)
                 {
-                    _hoverTime = null;
-                    Invalidate();
+                    idx=Math.Min(~idx,_times.Length-1);
+                    if(idx>0 && wanted-_times[idx-1] < _times[idx]-wanted) idx--;
                 }
-                return;
+                time=_times[idx];
             }
-
-            Cursor = Cursors.Default;
-            var visibleSeries = GetVisibleSeries();
-            var plot = GetPlotRect();
-            if (!plot.Contains(e.Location) || visibleSeries.Count == 0)
-            {
-                if (_hoverTime.HasValue)
-                {
-                    _hoverTime = null;
-                    Invalidate();
-                }
-                return;
-            }
-
-            var times = GetAllTimes();
-            if (times.Count == 0) return;
-
-            DateTime minTime = times.First();
-            DateTime maxTime = times.Last();
-            double span = Math.Max(1, (maxTime - minTime).TotalSeconds);
-            double cursorSeconds = ((double)(e.X - plot.Left) / Math.Max(1, plot.Width)) * span;
-            DateTime cursorTime = minTime.AddSeconds(cursorSeconds);
-            DateTime nearest = times.OrderBy(t => Math.Abs((t - cursorTime).TotalSeconds)).First();
-
-            if (_hoverTime != nearest)
-            {
-                _hoverTime = nearest;
-                Invalidate();
-            }
+            if(time==_hoverTime) return;
+            _hoverTime=time;
+            Invalidate();
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            Cursor = Cursors.Default;
-            if (_hoverTime.HasValue)
-            {
-                _hoverTime = null;
-                Invalidate();
-            }
+            Cursor=Cursors.Default;
+            if(!_hoverTime.HasValue) return;
+            _hoverTime=null;
+            Invalidate();
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaint(e);
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-
-            using (var back = new SolidBrush(BackColor))
-                g.FillRectangle(back, ClientRectangle);
-
-            if (_series.Count == 0)
+            if(Width<2 || Height<2) return;
+            if(_layer==null)
             {
-                DrawEmpty(g);
-                return;
+                _layer=new Bitmap(Width,Height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                _layer.SetResolution(DeviceDpi,DeviceDpi);
+                using var canvas=Graphics.FromImage(_layer);
+                canvas.Clear(Sheet);
+                canvas.SmoothingMode=SmoothingMode.AntiAlias;
+                canvas.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
+                DrawTitleAndLegend(canvas);
+                _plot=GetPlotRect();
+                if (_times.Length==0) DrawEmptyText(canvas);
+                else
+                {
+                    _range=GetValueRange();
+                    _start=_times[0];_end=_times[^1];
+                    if(_start==_end) _end=_start.AddMinutes(1);
+                    DrawGrid(canvas,_plot,_range.Min,_range.Max,_start,_end);
+                    DrawThreshold(canvas,_plot,_range.Min,_range.Max);
+                    DrawLines(canvas,_plot,_range.Min,_range.Max,_start,_end);
+                }
             }
-
-            DrawTitleAndLegend(g);
-
-            var visibleSeries = GetVisibleSeries();
-            if (visibleSeries.Count == 0)
-            {
-                DrawEmptyText(g);
-                return;
-            }
-
-            var plot = GetPlotRect();
-            var range = GetValueRange();
-            var times = GetAllTimes();
-            if (times.Count == 0)
-            {
-                DrawEmptyText(g);
-                return;
-            }
-
-            DateTime minTime = times.First();
-            DateTime maxTime = times.Last();
-            if (minTime == maxTime) maxTime = minTime.AddMinutes(1);
-
-            DrawGrid(g, plot, range.Min, range.Max, minTime, maxTime);
-            DrawThreshold(g, plot, range.Min, range.Max);
-            DrawLines(g, plot, range.Min, range.Max, minTime, maxTime);
-            DrawHover(g, plot, range.Min, range.Max, minTime, maxTime);
+            e.Graphics.DrawImageUnscaled(_layer,0,0);
+            if(_hoverTime.HasValue && _times.Length>0)
+                DrawHover(e.Graphics,_plot,_range.Min,_range.Max,_start,_end);
         }
 
         private Rectangle GetPlotRect()
         {
             int left = Width < S(520) ? S(46) : S(54);
-            int right = Width < S(520) ? S(12) : S(22);
+            int right = Width < S(520) ? S(26) : S(45);
             int bottom = Height < S(280) ? S(32) : S(42);
             int top = S(48 + Math.Max(0, _legendRows - 1) * 22);
 
@@ -223,13 +215,7 @@ namespace LiteMonitor
                 left,
                 top,
                 Math.Max(S(80), Width - left - right),
-                Math.Max(S(80), Height - top - bottom));
-        }
-
-        private void DrawEmpty(Graphics g)
-        {
-            DrawTitleAndLegend(g);
-            DrawEmptyText(g);
+                Math.Max(S(10), Height - top - bottom));
         }
 
         private void DrawEmptyText(Graphics g)
@@ -290,7 +276,8 @@ namespace LiteMonitor
                 if (highlighted)
                 {
                     using var border = new Pen(Color.FromArgb(120, s.Color), 1);
-                    g.DrawRectangle(border, new Rectangle(x - S(4), y - S(3), itemWidth, rowHeight - S(2)));
+                    using var ring=Round(x-S(5),y-S(3),itemWidth,rowHeight, SF(6));
+                    g.DrawPath(border,ring);
                 }
 
                 _legendHits.Add(new LegendHit { Key = s.Key, Bounds = new Rectangle(x - S(6), y - S(5), itemWidth + S(4), rowHeight) });
@@ -306,7 +293,7 @@ namespace LiteMonitor
             using var axisPen = new Pen(_axisColor, 1);
             using var textBrush = new SolidBrush(_dimTextColor);
 
-            g.DrawRectangle(axisPen, plot);
+            g.DrawLine(axisPen,plot.Left,plot.Bottom,plot.Right,plot.Bottom);
 
             int ySteps = plot.Height < S(180) ? 3 : 4;
             for (int i = 0; i <= ySteps; i++)
@@ -324,7 +311,7 @@ namespace LiteMonitor
             for (int i = 0; i <= xSteps; i++)
             {
                 float x = plot.Left + plot.Width * i / (float)xSteps;
-                g.DrawLine(gridPen, x, plot.Top, x, plot.Bottom);
+
 
                 DateTime t = minTime.AddSeconds((maxTime - minTime).TotalSeconds * i / xSteps);
                 string label = FormatTimeLabel(t, maxTime - minTime);
@@ -338,14 +325,14 @@ namespace LiteMonitor
             if (!Threshold.HasValue || Threshold.Value < minValue || Threshold.Value > maxValue) return;
 
             float y = ValueToY(Threshold.Value, plot, minValue, maxValue);
-            using var pen = new Pen(Color.FromArgb(210, 210, 75, 75), Math.Max(1f, SF(1))) { DashStyle = DashStyle.Dash };
+            using var pen = new Pen(Color.FromArgb(170, Coral), Math.Max(1f, SF(1))) { DashStyle = DashStyle.Dash };
             g.DrawLine(pen, plot.Left, y, plot.Right, y);
         }
 
         private void DrawLines(Graphics g, Rectangle plot, float minValue, float maxValue, DateTime minTime, DateTime maxTime)
         {
             bool hasHighlight = !string.IsNullOrEmpty(_highlightKey);
-            var orderedSeries = GetVisibleSeries()
+            var orderedSeries = _visible
                 .OrderBy(s => IsHighlighted(s) ? 1 : 0)
                 .ToList();
 
@@ -371,79 +358,66 @@ namespace LiteMonitor
                 else
                 {
                     using var pen = new Pen(color, width);
-                    g.DrawLines(pen, points);
+                    pen.LineJoin=LineJoin.Round;
+                    if(highlighted || _visible.Count==1)
+                    {
+                        using var shade=new LinearGradientBrush(plot,Color.FromArgb(60,s.Color),Color.FromArgb(0,s.Color),90);
+                        using var fill=new GraphicsPath();
+                        fill.AddLines(points);
+                        fill.AddLine(points[^1].X,plot.Bottom,points[0].X,plot.Bottom);
+                        fill.CloseFigure();
+                        g.FillPath(shade,fill);
+                    }
+                    g.DrawLines(pen,points);
+                    using var head=new SolidBrush(color);
+                    float r=SF(2.8f);
+                    g.FillEllipse(head,points[^1].X-r,points[^1].Y-r,r*2,r*2);
                 }
             }
         }
 
-        private void DrawHover(Graphics g, Rectangle plot, float minValue, float maxValue, DateTime minTime, DateTime maxTime)
+        private void DrawHover(Graphics g,Rectangle plot,float lo,float hi,DateTime start,DateTime end)
         {
-            if (!_hoverTime.HasValue) return;
-
-            float x = TimeToX(_hoverTime.Value, plot, minTime, maxTime);
-            using var linePen = new Pen(Color.FromArgb(130, 220, 220, 220), 1);
-            g.DrawLine(linePen, x, plot.Top, x, plot.Bottom);
-
-            var rows = new List<string> { _hoverTime.Value.ToString("MM-dd HH:mm") };
-            foreach (var s in GetVisibleSeries())
+            if (_hoverTime is not DateTime time) return;
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            float x=TimeToX(time,plot,start,end);
+            using var guide=new Pen(Color.FromArgb(162,Muted),SF(1)){DashStyle=DashStyle.Dash};
+            g.DrawLine(guide,x,plot.Top,x,plot.Bottom);
+            float s=DeviceDpi/96f;
+            int row=S(24), gap=S(13),w=Math.Min(S(205),plot.Width);
+            int h=Math.Min(row*(1+_visible.Count)+gap,Math.Max(row,Height-4));
+            float left=Math.Clamp(x+gap+w>plot.Right ? x-gap-w : x+gap,plot.Left,plot.Right-w);
+            float top=Math.Max(0,Math.Min(plot.Top+gap,Height-h-1));
+            Box(g,new(left,top,w,h),SF(10),Color.FromArgb(248,Surface),Edge);
+            Label(g,time.ToString("MM-dd   HH:mm"),left+gap,top+gap+SF(5),w-gap*2,SF(12),Muted,false,StringAlignment.Near,true);
+            int i=0;
+            foreach(var series in _visible)
             {
-                var p = s.Points.FirstOrDefault(item => item.Time == _hoverTime.Value);
-                if (p == null) continue;
-                rows.Add($"{s.Label}: {FormatValue(p.Avg, s.Unit)}");
-            }
-            if (rows.Count <= 1) return;
-
-            int rowHeight = Font.Height + S(6);
-            float width = rows.Max(r => g.MeasureString(r, Font).Width) + S(18);
-            float height = rows.Count * rowHeight + S(10);
-            float left = Math.Min(Math.Max(plot.Left + S(8), x + S(12)), plot.Right - width - S(8));
-            float top = plot.Top + S(8);
-
-            using var path = RoundedRect(new RectangleF(left, top, width, height), S(5));
-            using var bg = new SolidBrush(_tooltipBack);
-            using var border = new Pen(Color.FromArgb(95, 95, 95), 1);
-            g.FillPath(bg, path);
-            g.DrawPath(border, path);
-
-            using var brush = new SolidBrush(_textColor);
-            for (int i = 0; i < rows.Count; i++)
-            {
-                g.DrawString(rows[i], Font, brush, left + S(9), top + S(6) + i * rowHeight);
+                var points=series.Points;
+                int a=0,b=points.Count;
+                while(a<b){int m=(a+b)/2;if(points[m].Time<time) a=m+1; else b=m;}
+                var p=a<points.Count && points[a].Time==time ? points[a] : null;
+                float y=top+gap+SF(5)+row*(++i);
+                Label(g,series.Label,left+gap,y,w*.51f,SF(12),series.Color);
+                Label(g,p==null ? "—" : FormatValue(p.Avg,series.Unit),left+w*.55f,y,w*.45f-gap,SF(12.5f),_textColor,true,StringAlignment.Far,true);
+                if(p==null) continue;
+                float py=ValueToY(p.Avg,plot,lo,hi);
+                Box(g,new(x-4*s,py-4*s,8*s,8*s),4*s,series.Color,Surface);
             }
         }
 
-        private (float Min, float Max) GetValueRange()
+        private (float Min,float Max) GetValueRange()
         {
-            var values = GetVisibleSeries().SelectMany(s => s.Points.SelectMany(p => new[] { p.Min, p.Avg, p.Max })).ToList();
-            if (Threshold.HasValue) values.Add(Threshold.Value);
-            if (values.Count == 0) return (0, 100);
-
-            float min = values.Min();
-            float max = values.Max();
-            if (Math.Abs(max - min) < 0.01f)
-            {
-                max += 1;
-                min -= 1;
-            }
-
-            float padding = Math.Max(1, (max - min) * 0.12f);
-            min = Math.Max(0, min - padding);
-            max += padding;
-            return (min, max);
-        }
-
-        private List<DateTime> GetAllTimes()
-        {
-            return GetVisibleSeries()
-                .SelectMany(s => s.Points.Select(p => p.Time))
-                .Distinct()
-                .OrderBy(t => t)
-                .ToList();
-        }
-
-        private List<TrendChartSeries> GetVisibleSeries()
-        {
-            return _series.Where(s => !_hiddenKeys.Contains(s.Key)).ToList();
+            float min=Threshold??float.MaxValue,max=Threshold??float.MinValue;
+            foreach(var s in _visible)
+                foreach(var p in s.Points)
+                {
+                    min=Math.Min(min,Math.Min(p.Min,p.Avg));
+                    max=Math.Max(max,Math.Max(p.Max,p.Avg));
+                }
+            if(min>max) return (0,100);
+            float margin=Math.Max(1,(max-min)*.12f);
+            return (min<0 ? min-margin : Math.Max(0,min-margin),max+margin);
         }
 
         private bool IsHighlighted(TrendChartSeries s)
@@ -490,18 +464,6 @@ namespace LiteMonitor
         private static string FormatTimeLabel(DateTime time, TimeSpan span)
         {
             return span.TotalDays >= 2 ? time.ToString("MM-dd HH:mm") : time.ToString("HH:mm");
-        }
-
-        private static GraphicsPath RoundedRect(RectangleF rect, float radius)
-        {
-            float d = radius * 2;
-            var path = new GraphicsPath();
-            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
-            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
-            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
-            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
-            path.CloseFigure();
-            return path;
         }
 
         private int S(int pixel)

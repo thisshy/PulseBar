@@ -3,12 +3,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.8.5/PulseBar-v1.8.5-windows-x64.zip"><img src="docs/readme/download-zh.png" height="38" alt="下载 PulseBar v1.8.5 · Windows x64 压缩包"></a>
+  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.0/PulseBar-v1.9.0-windows-x64.zip"><img src="docs/readme/download-zh.png" height="38" alt="下载 PulseBar v1.9.0 · Windows x64 压缩包"></a>
   <a href="https://github.com/thisshy/PulseBar/releases"><img src="docs/readme/releases-zh.png" height="38" alt="版本记录"></a>
   <a href="README.en.md"><img src="docs/readme/language-zh.png" height="38" alt="English"></a>
 </p>
 
 **PulseBar** 把常看的硬件读数放进 Windows 任务栏。默认两行显示八项数据，鼠标悬停就能看更多。你可以从 **32 项指标**中任选，给任务栏和浮窗分别排好顺序。
+
+<p align="center">
+  <a href="#外观与动效">外观与动效</a>　·　<a href="#读数与设置">读数说明</a>　·　<a href="#从源码构建">从源码构建</a>
+</p>
 
 ## 快速开始
 
@@ -43,6 +47,26 @@
 | 系统 | 主机名、系统时间、开机时长、内网 IP |
 
 指标能否读到取决于设备、驱动和固件。名称会随传感器来源变化。
+
+</details>
+
+## 外观与动效
+
+点击设置右上角的太阳或月亮，预览另一套配色。点「保存」记住选择，点「取消」回到上一次保存的主题。切换「任务栏」和「浮窗」时，各自的搜索词与分类会保留到设置窗口关闭。
+
+<p align="center">
+  <img src="docs/readme/light-zh.png" width="100%" alt="浅色主题下的 PulseBar 设置与悬停浮窗">
+</p>
+
+- **跟随操作的动效**　任务栏从中间展开，勾选时轻轻回弹，取消时对勾化成微粒。将卡片拖向另一项，可以先看交换目标再松手。喜欢静态界面，可以关闭「常规 → 界面动效」。
+- **键盘操作**　<kbd>Ctrl</kbd> + <kbd>Tab</kbd> 切换页面，方向键移动焦点。在排列页按 <kbd>Alt</kbd> + 方向键交换卡片。
+
+<details>
+<summary><b>查看监控历史和图表交互</b></summary>
+
+移动鼠标查看对应时间的读数，点击图例可隐藏或恢复一条曲线。选择下方表格中的指标可高亮曲线，切换到 1 小时、24 小时或 7 天后可导出 CSV。下图使用示例数据。
+
+![PulseBar 监控历史、峰值和悬停读数](docs/readme/history-zh.png)
 
 </details>
 
@@ -90,7 +114,7 @@ dotnet run --project tests/PulseBar.Checks.csproj -c Release -- ./bin/checks
 dotnet publish PulseBar.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ./bin/publish
 ```
 
-第一条命令运行检查并生成界面预览，第二条命令把可运行的文件发布到 `bin/publish`。分发时请保留整个目录。
+第一条命令运行检查并生成界面预览。将末尾的 `./bin/checks` 换成 `--interface ./bin/views` 可以检查两种主题和两种语言，换成 `--benchmark` 可以测试交互耗时。第二条命令把可运行的文件发布到 `bin/publish`。分发时请保留整个目录。
 
 [任务栏绘制](src/UI/DialStrip.cs) · [指标定义](src/Core/MetricCatalog.cs) · [传感器读取](src/System/HardwareServices/HardwareValueProvider.cs) · [测试用例](tests/Program.cs)
 

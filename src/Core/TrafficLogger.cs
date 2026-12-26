@@ -64,6 +64,11 @@ namespace LiteMonitor.src.Core
             }
         }
 
+        internal static Dictionary<string,DailyRecord> HistorySnapshot()
+        {
+            lock (_dataLock) return CloneDataUnsafe().History;
+        }
+
         private static TrafficData CloneDataUnsafe()
         {
             Data.History ??= new Dictionary<string, DailyRecord>();

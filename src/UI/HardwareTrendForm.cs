@@ -1,3 +1,6 @@
+using LiteMonitor.src.UI;
+using static LiteMonitor.src.UI.PanelArt;
+using System.Globalization;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -16,204 +19,94 @@ namespace LiteMonitor
 
         private readonly Settings _cfg;
         private readonly System.Windows.Forms.Timer _timer;
-        private readonly Dictionary<TrendCategory, Button> _categoryButtons = new Dictionary<TrendCategory, Button>();
-        private readonly Dictionary<TrendRange, Button> _rangeButtons = new Dictionary<TrendRange, Button>();
+        private readonly List<(SurfaceButton Button, Func<bool> IsActive)> _options=new();
         private readonly TrendChartControl _chart;
-        private readonly FlowLayoutPanel _summaryPanel;
-        private readonly DataGridView _grid;
-
+        private readonly SummaryBand _summaryPanel;
+        private readonly HistoryGrid _grid;
+        private readonly SurfaceButton _export;
         private TrendCategory _category = TrendCategory.Temperature;
         private TrendRange _range = TrendRange.Hour1;
-        private List<TrendChartSeries> _currentSeries = new List<TrendChartSeries>();
+        private List<TrendChartSeries> _currentSeries=[];
         private string? _selectedSeriesKey;
         private bool _fillingGrid;
-        private float _scale = 1.0f;
-
-        private readonly Color C_Back = Color.FromArgb(32, 32, 32);
-        private readonly Color C_Panel = Color.FromArgb(45, 45, 45);
-        private readonly Color C_GridBack = Color.FromArgb(38, 38, 38);
-        private readonly Color C_GridLine = Color.FromArgb(60, 60, 60);
-        private readonly Color C_TextMain = Color.FromArgb(230, 230, 230);
-        private readonly Color C_TextDim = Color.FromArgb(160, 160, 160);
-        private readonly Color C_Header = Color.FromArgb(50, 50, 50);
-        private readonly Color C_Accent = Color.FromArgb(0, 122, 204);
-
-        protected override CreateParams CreateParams
-        {
-            get
-            {
-                CreateParams cp = base.CreateParams;
-                cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED，减少复杂窗口首次绘制闪烁
-                return cp;
-            }
-        }
-
-        protected override void OnResizeBegin(EventArgs e)
-        {
-            SuspendLayout();
-            base.OnResizeBegin(e);
-        }
-
-        protected override void OnResizeEnd(EventArgs e)
-        {
-            base.OnResizeEnd(e);
-            ResumeLayout(true);
-        }
+        private int S(int pixel) => (int)Math.Round(pixel*DeviceDpi/96f);
 
         public HardwareTrendForm(Settings cfg)
         {
-            _cfg = cfg;
-            DoubleBuffered = true;
-
-            using (Graphics g = CreateGraphics())
-            {
-                _scale = g.DpiX / 96.0f;
-            }
-
-            Text = LanguageManager.T("Menu.MonitorHistory");
-            Size = new Size(S(980), S(680));
-            MinimumSize = new Size(S(900), S(620));
-            StartPosition = FormStartPosition.Manual;
-            BackColor = C_Back;
-            ForeColor = C_TextMain;
-            Font = new Font("Microsoft YaHei UI", 9F);
-
+            _cfg=cfg;
+            DoubleBuffered=true;
+            HistoryStyle.Window(this,T("监控历史","Monitor history"),970,702);
             SuspendLayout();
-
-            var toolbar = CreateToolbar();
-            Controls.Add(toolbar);
-
-            _summaryPanel = new FlowLayoutPanel
+            Padding=new Padding(S(17),S(12),S(17),S(15));
+            var tools=new Panel { Dock=DockStyle.Top, Height=S(50) };
+            int left=0;
+            void Choice(string text,Func<bool> active, Action action,int width)
             {
-                Dock = DockStyle.Top,
-                Height = S(62),
-                BackColor = C_Panel,
-                Padding = new Padding(S(16), S(8), S(12), S(6)),
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false
+                var b=new SurfaceButton { Text=text,AccessibleName=text,Bounds=new Rectangle(S(left),0,S(width),S(34)) };
+                b.Click+=(_,_)=>{if(active())return;action();LoadData();};
+                _options.Add((b,active));
+                tools.Controls.Add(b); left+=width+3;
+            }
+            string[] groups=[T("温度","Temp"),T("负载","Load"),T("功耗","Power"),T("频率","Clock"),"FPS"];
+            foreach(var value in Enum.GetValues<TrendCategory>())
+                Choice(groups[(int)value],()=>_category==value,()=>_category=value,61);
+            left+=15;
+            string[] spans=[T("1 小时","1 h"),T("24 小时","24 h"),T("7 天","7 d")];
+            foreach(var value in Enum.GetValues<TrendRange>())
+                Choice(spans[(int)value],()=>_range==value,()=>_range=value,67);
+            _export=new SurfaceButton {Text=T("导出 CSV","Export CSV"),Primary=true,Size=new(S(104),S(34))};
+            _export.Click+=(_,_)=>ExportCsv();
+            tools.Controls.Add(_export);
+            tools.SizeChanged+=(_,_)=>_export.Left=tools.Width-_export.Width;
+            _summaryPanel=new SummaryBand { Dock=DockStyle.Top,Height=S(97) };
+            _grid=new HistoryGrid(S(35),S(31),S(15)) {Dock=DockStyle.Bottom,Height=S(162)};
+            _grid.Column("Name",T("指标","Metric"),140,true);
+            _grid.Column("Current",T("最新","Latest"),85);
+            _grid.Column("Avg",T("平均","Average"),85);
+            _grid.Column("Max",T("最高","Max"),85);
+            _grid.Column("Min",T("最低","Min"),85);
+            _grid.Column("Count",T("样本","Samples"),70);
+            _grid.SelectionChanged+=Grid_SelectionChanged;
+            _grid.SortCompare+=(_,e)=>{
+                if(e.Column.Index<1) return;
+                if(_grid[e.Column.Index,e.RowIndex1].Tag is float a && _grid[e.Column.Index,e.RowIndex2].Tag is float b)
+                {
+                    e.SortResult=a.CompareTo(b);
+                    e.Handled=true;
+                }
             };
-            Controls.Add(_summaryPanel);
-
-            _grid = CreateGrid();
-            _grid.SelectionChanged += Grid_SelectionChanged;
-            Controls.Add(_grid);
-
-            _chart = new TrendChartControl
-            {
-                Dock = DockStyle.Fill,
-                BackColor = C_GridBack,
-                Font = Font,
-                EmptyText = T("暂无历史数据", "No history")
-            };
-            Controls.Add(_chart);
-            _chart.BringToFront();
-
+            _chart=new TrendChartControl {Dock=DockStyle.Fill,Font=Font,BackColor=Sheet};
+            Controls.AddRange([_chart,_grid,_summaryPanel,tools]);
             ResumeLayout(true);
-
+            _export.Left=tools.Width-_export.Width;
             LoadData();
-
-            _timer = new System.Windows.Forms.Timer { Interval = 15000 };
-            _timer.Tick += (_, __) => LoadData();
+            _timer=new() { Interval=15000 };
+            _timer.Tick+=(_,_)=>{ if (Visible && WindowState!=FormWindowState.Minimized) LoadData(); };
             _timer.Start();
         }
 
-        protected override void OnShown(EventArgs e)
+        internal void RefreshPalette()
         {
-            base.OnShown(e);
-            CenterOnDesktop();
+            HistoryStyle.Palette(this,_grid);
+            _chart.BackColor=Sheet;
+            LoadData();
         }
 
-        private void CenterOnDesktop()
+        protected override void Dispose(bool disposing)
         {
-            // 使用桌面工作区居中，避开任务栏，同时避免默认 CenterScreen 在部分 DPI/多屏场景下偏移。
-            Rectangle workingArea = Screen.PrimaryScreen?.WorkingArea ?? SystemInformation.WorkingArea;
-            int x = workingArea.Left + (workingArea.Width - Width) / 2;
-            int y = workingArea.Top + (workingArea.Height - Height) / 2;
-            Location = new Point(Math.Max(workingArea.Left, x), Math.Max(workingArea.Top, y));
-        }
-
-        private Control CreateToolbar()
-        {
-            var toolbar = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                Height = S(58),
-                BackColor = C_Back,
-                Padding = new Padding(S(16), S(12), S(12), S(8)),
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false
-            };
-
-            AddLabel(toolbar, T("分类", "Group"));
-            AddCategoryButton(toolbar, TrendCategory.Temperature, T("温度", "Temp"));
-            AddCategoryButton(toolbar, TrendCategory.Load, T("负载", "Load"));
-            AddCategoryButton(toolbar, TrendCategory.Power, T("功耗", "Power"));
-            AddCategoryButton(toolbar, TrendCategory.Frequency, T("频率", "Clock"));
-            AddCategoryButton(toolbar, TrendCategory.Fps, "FPS");
-
-            AddSpacer(toolbar, S(18));
-            AddLabel(toolbar, T("范围", "Range"));
-            AddRangeButton(toolbar, TrendRange.Hour1, T("1小时", "1h"));
-            AddRangeButton(toolbar, TrendRange.Day1, T("24小时", "24h"));
-            AddRangeButton(toolbar, TrendRange.Day7, T("7天", "7d"));
-
-            AddSpacer(toolbar, S(18));
-            string exportText = T("导出 CSV", "Export CSV");
-            var export = CreateButton(exportText, GetTextButtonWidth(exportText, 96));
-            export.Click += (_, __) => ExportCsv();
-            toolbar.Controls.Add(export);
-
-            return toolbar;
-        }
-
-        private DataGridView CreateGrid()
-        {
-            var grid = new DataGridView
-            {
-                Dock = DockStyle.Bottom,
-                Height = S(170),
-                BackgroundColor = C_GridBack,
-                BorderStyle = BorderStyle.None,
-                EnableHeadersVisualStyles = false,
-                GridColor = C_GridLine,
-                RowHeadersVisible = false,
-                AllowUserToAddRows = false,
-                AllowUserToResizeRows = false,
-                ReadOnly = true,
-                MultiSelect = false,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                ColumnHeadersHeight = S(38),
-                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
-                AutoGenerateColumns = false,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
-            };
-
-            grid.ColumnHeadersDefaultCellStyle.BackColor = C_Header;
-            grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.Gainsboro;
-            grid.ColumnHeadersDefaultCellStyle.Font = new Font("Microsoft YaHei UI", 9, FontStyle.Regular);
-            grid.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
-            grid.DefaultCellStyle.BackColor = C_GridBack;
-            grid.DefaultCellStyle.ForeColor = C_TextMain;
-            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(70, 70, 70);
-            grid.DefaultCellStyle.SelectionForeColor = Color.White;
-            grid.DefaultCellStyle.Font = new Font("Consolas", 10);
-            grid.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-            grid.RowTemplate.Height = S(32);
-
-            AddTextColumn(grid, "Name", T("指标", "Metric"), 140, DataGridViewContentAlignment.MiddleLeft);
-            AddTextColumn(grid, "Current", T("最新", "Latest"), 85);
-            AddTextColumn(grid, "Avg", T("平均", "Average"), 85);
-            AddTextColumn(grid, "Max", T("最高", "Max"), 85);
-            AddTextColumn(grid, "Min", T("最低", "Min"), 85);
-            AddTextColumn(grid, "Count", T("样本", "Samples"), 70);
-
-            return grid;
+            if (disposing) _timer?.Dispose();
+            base.Dispose(disposing);
         }
 
         private void LoadData()
         {
-            SetActiveButtons();
+            foreach (var (button,active) in _options)
+            {
+                bool selected=active();
+                if(button.Active==selected) continue;
+                button.Active=selected;
+                button.Invalidate();
+            }
 
             DateTime from = DateTime.Now - GetRangeSpan();
             int bucketMinutes = GetBucketMinutes();
@@ -230,6 +123,7 @@ namespace LiteMonitor
             _chart.EmptyText = HasEnabledMetricInCurrentCategory()
                 ? T("暂无历史数据", "No history")
                 : T("当前分类没有开启的监控项", "No enabled metrics in this group");
+            _export.Enabled=_currentSeries.Count!=0;
             _chart.SetSeries(_currentSeries);
 
             FillSummary();
@@ -273,30 +167,17 @@ namespace LiteMonitor
 
         private void FillSummary()
         {
-            _summaryPanel.SuspendLayout();
-            _summaryPanel.Controls.Clear();
-
-            if (_currentSeries.Count == 0)
-            {
-                AddSummaryText(_chart.EmptyText);
-                _summaryPanel.ResumeLayout();
-                return;
-            }
-
-            foreach (var s in _currentSeries)
-            {
-                float latest = s.Points.Last().Avg;
-                float max = s.Points.Max(p => p.Max);
-                AddSummaryText($"{s.Label}  {FormatMetric(latest, s.Unit)} / {FormatMetric(max, s.Unit)}", s.Color);
-            }
-
-            _summaryPanel.ResumeLayout();
+            _summaryPanel.Visible=_currentSeries.Count>0;
+            _summaryPanel.Set(_currentSeries.Select(s=>new SummaryBand.Item(s.Label,
+                FormatMetric(s.Points[^1].Avg,s.Unit),s.Color,T("峰值  ","Peak  ")+FormatMetric(s.Points.Max(p=>p.Max),s.Unit))).ToArray());
         }
 
         private void FillGrid()
         {
             _fillingGrid = true;
             string? keyToRestore = _selectedSeriesKey;
+            var sorted=_grid.SortedColumn;
+            var direction=_grid.SortOrder;
             int selectedRowIndex = -1;
 
             try
@@ -315,6 +196,12 @@ namespace LiteMonitor
                         FormatMetric(s.Points.Min(p => p.Min), s.Unit),
                         count.ToString());
 
+                    var cells=_grid.Rows[idx].Cells;
+                    cells[1].Tag=s.Points[^1].Avg;
+                    cells[2].Tag=avg;
+                    cells[3].Tag=s.Points.Max(p=>p.Max);
+                    cells[4].Tag=s.Points.Min(p=>p.Min);
+                    cells[5].Tag=(float)count;
                     _grid.Rows[idx].Tag = s.Key;
                     _grid.Rows[idx].Cells["Name"].Style.ForeColor = s.Color;
 
@@ -324,6 +211,11 @@ namespace LiteMonitor
                     }
                 }
 
+                if(sorted!=null && direction!=SortOrder.None)
+                {
+                    _grid.Sort(sorted,direction==SortOrder.Descending ? System.ComponentModel.ListSortDirection.Descending : System.ComponentModel.ListSortDirection.Ascending);
+                    if(keyToRestore!=null) selectedRowIndex=_grid.Rows.Cast<DataGridViewRow>().FirstOrDefault(r=>r.Tag as string==keyToRestore)?.Index??-1;
+                }
                 _grid.ClearSelection();
                 if (selectedRowIndex >= 0)
                 {
@@ -382,16 +274,18 @@ namespace LiteMonitor
                     sb.Append(p.Time.ToString("yyyy-MM-dd HH:mm")).Append(',')
                         .Append(EscapeCsv(s.Key)).Append(',')
                         .Append(EscapeCsv(s.Label)).Append(',')
-                        .Append(p.Avg.ToString("0.###")).Append(',')
-                        .Append(p.Max.ToString("0.###")).Append(',')
-                        .Append(p.Min.ToString("0.###")).Append(',')
+                        .Append(p.Avg.ToString("0.###",CultureInfo.InvariantCulture)).Append(',')
+                        .Append(p.Max.ToString("0.###",CultureInfo.InvariantCulture)).Append(',')
+                        .Append(p.Min.ToString("0.###",CultureInfo.InvariantCulture)).Append(',')
                         .Append(EscapeCsv(s.Unit)).Append(',')
                         .Append(p.Count)
                         .AppendLine();
                 }
             }
 
-            File.WriteAllText(dialog.FileName, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            try { File.WriteAllText(dialog.FileName,sb.ToString(),new UTF8Encoding(true)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            { MessageBox.Show(this,ex.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Warning); }
         }
 
         private string[] GetCurrentKeys()
@@ -493,141 +387,6 @@ namespace LiteMonitor
             return unit == "FPS" ? $"{text} FPS" : text + unit;
         }
 
-        private Button CreateButton(string text, int width)
-        {
-            var btn = new Button
-            {
-                Text = text,
-                Size = new Size(width, S(30)),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = C_Back,
-                ForeColor = C_TextDim,
-                Cursor = Cursors.Hand,
-                Font = new Font("Microsoft YaHei UI", 9)
-            };
-            btn.FlatAppearance.BorderSize = 0;
-            return btn;
-        }
-
-        private void AddCategoryButton(FlowLayoutPanel panel, TrendCategory category, string text)
-        {
-            var btn = CreateButton(text, GetTextButtonWidth(text, category == TrendCategory.Temperature ? 70 : 64));
-            btn.Click += (_, __) =>
-            {
-                _category = category;
-                LoadData();
-            };
-            _categoryButtons[category] = btn;
-            panel.Controls.Add(btn);
-        }
-
-        private void AddRangeButton(FlowLayoutPanel panel, TrendRange range, string text)
-        {
-            var btn = CreateButton(text, GetTextButtonWidth(text, 64));
-            btn.Click += (_, __) =>
-            {
-                _range = range;
-                LoadData();
-            };
-            _rangeButtons[range] = btn;
-            panel.Controls.Add(btn);
-        }
-
-        private void SetActiveButtons()
-        {
-            foreach (var kv in _categoryButtons)
-            {
-                bool active = kv.Key == _category;
-                kv.Value.BackColor = active ? C_Accent : C_Back;
-                kv.Value.ForeColor = active ? Color.White : C_TextDim;
-            }
-
-            foreach (var kv in _rangeButtons)
-            {
-                bool active = kv.Key == _range;
-                kv.Value.BackColor = active ? C_Accent : C_Back;
-                kv.Value.ForeColor = active ? Color.White : C_TextDim;
-            }
-        }
-
-        private void AddSummaryText(string text, Color? accent = null)
-        {
-            var box = new Panel
-            {
-                Width = GetSummaryBoxWidth(),
-                Height = S(38),
-                BackColor = C_Panel,
-                Margin = new Padding(0, 0, S(10), 0)
-            };
-
-            var line = new Panel
-            {
-                Width = S(3),
-                Dock = DockStyle.Left,
-                BackColor = accent ?? C_Accent
-            };
-
-            var label = new Label
-            {
-                Dock = DockStyle.Fill,
-                Text = text,
-                ForeColor = C_TextMain,
-                Font = new Font("Microsoft YaHei UI", 8.5F),
-                TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(S(8), 0, S(4), 0),
-                AutoEllipsis = true
-            };
-
-            box.Controls.Add(label);
-            box.Controls.Add(line);
-            _summaryPanel.Controls.Add(box);
-        }
-
-        private void AddLabel(FlowLayoutPanel panel, string text)
-        {
-            int width = Math.Max(S(42), TextRenderer.MeasureText(text, Font).Width + S(8));
-            panel.Controls.Add(new Label
-            {
-                Text = text,
-                AutoSize = false,
-                Size = new Size(width, S(30)),
-                ForeColor = C_TextDim,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Margin = new Padding(0, 0, S(4), 0)
-            });
-        }
-
-        private int GetTextButtonWidth(string text, int minWidth)
-        {
-            return Math.Max(S(minWidth), TextRenderer.MeasureText(text, Font).Width + S(24));
-        }
-
-        private int GetSummaryBoxWidth()
-        {
-            int count = Math.Max(1, _currentSeries.Count);
-            int available = Math.Max(S(240), _summaryPanel.ClientSize.Width - _summaryPanel.Padding.Horizontal - S(10) * Math.Max(0, count - 1));
-            int width = available / count;
-            return Math.Max(S(150), Math.Min(S(230), width));
-        }
-
-        private void AddSpacer(FlowLayoutPanel panel, int width)
-        {
-            panel.Controls.Add(new Label { AutoSize = false, Width = width, Height = S(30) });
-        }
-
-        private static void AddTextColumn(DataGridView grid, string name, string header, float weight, DataGridViewContentAlignment align = DataGridViewContentAlignment.MiddleRight)
-        {
-            var col = new DataGridViewTextBoxColumn
-            {
-                Name = name,
-                HeaderText = header,
-                FillWeight = weight,
-                SortMode = DataGridViewColumnSortMode.Automatic
-            };
-            col.DefaultCellStyle.Alignment = align;
-            grid.Columns.Add(col);
-        }
-
         private static string EscapeCsv(string text)
         {
             if (text.Contains('"') || text.Contains(',') || text.Contains('\n'))
@@ -637,31 +396,7 @@ namespace LiteMonitor
             return text;
         }
 
-        private Color GetSeriesColor(int index)
-        {
-            Color[] colors =
-            {
-                Color.FromArgb(80, 160, 255),
-                Color.FromArgb(80, 220, 120),
-                Color.FromArgb(245, 196, 80),
-                Color.FromArgb(230, 95, 95),
-                Color.FromArgb(180, 140, 255)
-            };
-            return colors[index % colors.Length];
-        }
-
-        private string T(string zh, string en)
-        {
-            return (_cfg.Language ?? "").StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? zh : en;
-        }
-
-        private int S(int pixel) => (int)(pixel * _scale);
-
-        protected override void OnFormClosed(FormClosedEventArgs e)
-        {
-            _timer.Stop();
-            _timer.Dispose();
-            base.OnFormClosed(e);
-        }
+        private static Color GetSeriesColor(int index) => index switch {0=>Ice,1=>Lilac,2=>Mint,_=>Amber};
+        private string T(string zh,string en) => _cfg.Language.StartsWith("zh",StringComparison.OrdinalIgnoreCase) ? zh : en;
     }
 }

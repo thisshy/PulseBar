@@ -5,21 +5,49 @@ namespace LiteMonitor.src.UI;
 
 internal static class PanelArt
 {
-    internal static readonly Color Surface = Color.FromArgb(21, 27, 41);
-    internal static readonly Color Edge = Color.FromArgb(52, 65, 88);
-    internal static readonly Color Title = Color.FromArgb(243, 246, 255);
-    internal static readonly Color Muted = Color.FromArgb(173, 188, 210);
-    internal static readonly Color Ice = Color.FromArgb(118, 218, 255);
-    internal static readonly Color Lilac = Color.FromArgb(195, 165, 255);
-    internal static readonly Color Mint = Color.FromArgb(111, 226, 195);
-    internal static readonly Color Amber = Color.FromArgb(255, 204, 135);
+    internal static bool Light { get; set; }
+    internal static Color Surface => Light ? Color.FromArgb(242, 246, 252) : Color.FromArgb(16, 23, 37);
+    internal static Color Edge => Light ? Color.FromArgb(196, 210, 228) : Color.FromArgb(47, 64, 86);
+    internal static Color Title => Light ? Color.FromArgb(19, 35, 58) : Color.FromArgb(243, 246, 255);
+    internal static Color Muted => Light ? Color.FromArgb(74, 92, 119) : Color.FromArgb(164, 183, 207);
+    internal static Color Ice => Light ? Color.FromArgb(0, 104, 158) : Color.FromArgb(111, 216, 254);
+    internal static Color Lilac => Light ? Color.FromArgb(105, 65, 180) : Color.FromArgb(195, 165, 255);
+    internal static Color Mint => Light ? Color.FromArgb(0, 125, 105) : Color.FromArgb(111, 226, 195);
+    internal static Color Amber => Light ? Color.FromArgb(156, 88, 8) : Color.FromArgb(255, 204, 135);
+    internal static Color Sheet => Light ? Color.FromArgb(255, 255, 255) : Color.FromArgb(24, 34, 51);
+    internal static Color Raised => Light ? Color.FromArgb(227, 235, 246) : Color.FromArgb(33, 46, 67);
+    internal static Color Selected => Light ? Color.FromArgb(211, 235, 250) : Color.FromArgb(36, 67, 94);
+    internal static Color SoftLine => Light ? Color.FromArgb(209, 222, 237) : Color.FromArgb(36, 50, 70);
+    internal static Color Coral => Light ? Color.FromArgb(192, 54, 68) : Color.FromArgb(255, 142, 150);
+
+    internal static Color Mix(Color from, Color to, float t)
+    {
+        int Lerp(int a,int b) => (int)MathF.Round(a+(b-a)*t);
+        return Color.FromArgb(Lerp(from.A,to.A),Lerp(from.R,to.R),Lerp(from.G,to.G),Lerp(from.B,to.B));
+    }
+
+    // Pixel-aligned vector mark so the caption is sharp at fractional DPI.
+    internal static void Brand(Graphics g, float x, float y, float size)
+    {
+        var state=g.Save();
+        g.TranslateTransform(x,y);
+        g.ScaleTransform(size/32,size/32);
+        Box(g,new(.5f,.5f,31,31),8,Raised,Edge);
+        using var grad=new LinearGradientBrush(new Point(4,16),new Point(28,16),Mint,Lilac);
+        using var arc=new Pen(grad,2.6f){StartCap=LineCap.Round,EndCap=LineCap.Round};
+        using var pulse=new Pen(Title,2.1f){StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round};
+        g.DrawArc(arc,5.5f,5.5f,21,21,159,222);
+        g.DrawLines(pulse,new PointF[]{new(5,23),new(10.5f,23),new(14.3f,12.5f),new(18.5f,25.3f),new(21.3f,19),new(23,23),new(27,23)});
+        g.Restore(state);
+    }
+
     internal static Color Accent(string key) => key switch
     {
         _ when key.StartsWith("CPU") => Ice,
         _ when key.StartsWith("GPU") => Lilac,
         _ when key.StartsWith("NET") || key.StartsWith("DATA") => Amber,
-        _ when key.StartsWith("BAT") => Color.FromArgb(193,229,137),
-        _ when key.StartsWith("DASH") => Color.FromArgb(158,185,240),
+        _ when key.StartsWith("BAT") => Light ? Color.FromArgb(82,113,21) : Color.FromArgb(193,229,137),
+        _ when key.StartsWith("DASH") => Light ? Color.FromArgb(68,95,161) : Color.FromArgb(158,185,240),
         _ => Mint
     };
 
@@ -30,7 +58,7 @@ internal static class PanelArt
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
     }
 
-    private static GraphicsPath Round(float x, float y, float w, float h, float r)
+    internal static GraphicsPath Round(float x, float y, float w, float h, float r)
     {
         var path = new GraphicsPath();
         float d = Math.Min(Math.Min(w,h),2*r);
@@ -127,6 +155,40 @@ internal static class PanelArt
             case "close":
                 g.DrawLine(pen,-5,-5,5,5);
                 g.DrawLine(pen,-5,5,5,-5);
+                break;
+            case "moon":
+                g.DrawBezier(pen,1,-8,-12,-7,-8,12,4,7);
+                g.DrawLine(pen,4,7,8,3);
+                g.DrawBezier(pen,8,3,1,4,-3,-3,1,-8);
+                break;
+            case "effects":
+                g.DrawBezier(pen,-9,3,-4,3,-3,5,-2,9);
+                g.DrawBezier(pen,-2,9,0,4,1,3,6,3);
+                g.DrawBezier(pen,6,3,0,2,0,1,-2,-5);
+                g.DrawBezier(pen,-2,-5,-3,1,-5,3,-9,3);
+                g.DrawLine(pen,3,-6,9,-6);g.DrawLine(pen,6,-9,6,-3);
+                break;
+            case "sun":
+                g.DrawEllipse(pen,-4,-4,8,8);
+                for(int i=0;i<8;i++) { g.DrawLine(pen,0,-7,0,-9);g.RotateTransform(45); }
+                break;
+            case "search":
+                g.DrawEllipse(pen,-8,-8,13,13);g.DrawLine(pen,3,3,9,9);
+                break;
+            case "align":
+                g.DrawLine(pen,-8,-8,-8,8);
+                g.DrawLine(pen,-4,-5,7,-5);g.DrawLine(pen,-4,0,3,0);g.DrawLine(pen,-4,5,7,5);
+                break;
+            case "refresh":
+                g.DrawArc(pen,-7,-7,14,14,210,270);
+                g.DrawLines(pen,new Point[]{new(-7,-8),new(-7,-3),new(-2,-3)});
+                break;
+            case "scale":
+                g.DrawRectangle(pen,-8,-6,16,12);
+                g.DrawLine(pen,-4,3,4,-3);g.DrawLine(pen,4,-3,4,1);g.DrawLine(pen,4,-3,0,-3);
+                break;
+            case "dial":
+                g.DrawRectangle(pen,-8,-6,16,12);g.DrawLine(pen,0,-6,0,6);g.DrawLine(pen,-8,0,8,0);
                 break;
             case "eye":
                 g.DrawBezier(pen,-9,0,-4,-9,4,-9,9,0);

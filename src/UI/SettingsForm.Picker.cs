@@ -6,68 +6,62 @@ namespace LiteMonitor.src.UI;
 
 public sealed partial class SettingsForm
 {
-    private const int PageSize = 32;
     private readonly List<Face> _results=new();
+    private readonly List<Face> _filters=new();
     private readonly List<string> _hover=new();
+    private readonly List<string> _matches=new();
     private TextBox? _search;
-    private int _filter, _offset, _found;
+    private Face? _copy, _clear, _nothing;
+    private int _filter;
     private string _query="";
     private bool _sensorDetail;
     private bool Picking => _tab is 0 or 3;
     private List<string> SelectedItems => EditingHover ? _hover : _slots;
     private bool EditingHover => _tab==3;
-
-    private void ClearSearch()
-    {
-        _query="";
-        _filter=0;
-        _offset=0;
-    }
+    private readonly Dictionary<int,(string Query,int Filter)> _searchState=new();
+    private string CopyName => EditingHover ? T("同任务栏","From bar") : T("同浮窗","From popup");
 
     private void DrawPicker(Graphics g)
     {
         string headline=EditingHover ? T("悬停浮窗","Hover details") : T("任务栏监控项","Taskbar metrics");
-        Label(g,headline,25,92,199,18,Title,true);
-        string counter=SelectedItems.Count==0 ? T("已关闭","Off") : T($"已选 {SelectedItems.Count} / {MetricCatalog.All.Length} 项",$"{SelectedItems.Count} / {MetricCatalog.All.Length}");
-        Label(g,counter,230,93,108,13,Ice,false,Far);
-        Box(g,new(363,77,275,31),8,Bar,Edge);
-        using var pen=new Pen(Muted,1.5f);
-        g.DrawEllipse(pen,376,86,10,10);
-        g.DrawLine(pen,385,95,390,100);
-        Label(g,T("搜索","Find"),395,92,39,12,Muted);
-        if (_found==0)
-            Label(g,T("未找到匹配的监控项","No matching metrics"),24,290,616,15,Muted,false,Center);
+        Label(g,headline,25,92,194,18,Title,true);
+        int count=SelectedItems.Count;
+        Color accent=EditingHover ? Mint : Ice;
+        Box(g,new(231,80,105,25),12,Color.FromArgb(22,accent));
+        Label(g,count==0 ? T("已关闭","Off") : T($"已选 {count} / {MetricCatalog.All.Length}",$"{count} / {MetricCatalog.All.Length} selected"),
+              231,92,105,12.4f,accent,false,Center);
+        Box(g,new(356,76,282,33),9,Bar,_search?.Focused==true ? Ice : Edge);
+        using var pen=new Pen(Muted,1.55f);
+        g.DrawEllipse(pen,369,86,11,11);
+        g.DrawLine(pen,378,95,383,100);
+        Label(g,T("搜索","Find"),392,92,46,12.5f,Muted);
+
     }
 
     private void BuildPicker()
     {
-        _results.Clear();
         float s=ScaleUi;
         _search=new TextBox {
-            AccessibleName=T("搜索监控项","Search metrics"), Text=_query,
-            PlaceholderText=T("名称或缩写","Name or key"),
+            AccessibleName=T("搜索监控项","Search metrics"),
+            PlaceholderText=T("名称或缩写  Ctrl + F","Find a metric   Ctrl + F"),
             BorderStyle=BorderStyle.None,BackColor=Bar,ForeColor=Title,
             Font=new Font("Microsoft YaHei UI",13*s,GraphicsUnit.Pixel),
-            Width=Px(159*s), Left=Px(433*s), TabIndex=Controls.Count
+            Width=Px(159*s), Left=Px(435*s), TabIndex=Controls.Count
         };
         _search.Top=Px(92*s)-_search.PreferredHeight/2;
-        _search.TextChanged+=(_,_)=>{
-            _query=_search.Text;
-            _offset=0;
-            RefreshResults();
-        };
+        _search.GotFocus+=(_,_)=>Invalidate(HeaderBounds);
+        _search.LostFocus+=(_,_)=>Invalidate(HeaderBounds);
+        _search.TextChanged+=(_,_)=>{ _query=_search.Text; RefreshResults(); };
         _search.KeyDown+=(_,e)=>{
-            if (e.KeyCode==Keys.Enter && _results.Count>0)
-            {
-                e.SuppressKeyPress=true;
-                _results[0].PerformClick();
-            }
+            if (_matches.Count==0) return;
+            if (e.KeyCode==Keys.Enter) { e.SuppressKeyPress=true; _results[0].PerformClick(); }
+            if (e.KeyCode==Keys.Down) { e.SuppressKeyPress=true; _results[0].Focus(); }
         };
         Controls.Add(_search);
-        Add(T("清除搜索","Clear search"),603,79,29,27,(g,over)=>{
+        _clear=Add(T("清除搜索","Clear search"),603,79,29,27,(g,over)=>{
             g.Clear(Bar);
-            Symbol(g,"close",14,13,over ? Ice : Muted);
-        },()=>{ _filter=0; _search.Clear(); _offset=0; RefreshResults(); _search.Focus(); });
+            if (_query.Length>0 || _filter!=0) Symbol(g,"close",14,13,over ? Ice : Muted);
+        },()=>{ _filter=0; if (_query.Length==0) RefreshResults(); else _search.Clear(); _search.Focus(); });
 
         string[] labels=_zh ? ["全部","CPU","GPU","硬件","磁盘与网络","电池","系统"] :
             ["All","CPU","GPU","Hardware","Disk & net","Battery","System"];
@@ -75,61 +69,131 @@ public sealed partial class SettingsForm
         for (int i=0;i<labels.Length;i++)
         {
             int index=i, width=edges[i+1]-edges[i]-5;
-            Add(labels[i],edges[i],118,width,27,(g,over)=>{
+            _filters.Add(Add(labels[i],edges[i],118,width,27,(g,over)=>{
                 bool active=_filter==index;
-                Box(g,new(0,0,width,27),7,active ? Selected : over ? Edge : Bar);
+                Box(g,new(.5f,.5f,width-1,26),7,active ? Selected : over ? Raised : Sheet,
+                    active ? Color.FromArgb(132,Ice) : SoftLine);
                 Label(g,labels[index],0,13,width,12.5f,active ? Title : Muted,active,Center);
-            },()=>{ _filter=index; _offset=0; RefreshResults(); });
+            },()=>{ if (_filter==index) return; _filter=index; RefreshResults(); }));
         }
 
-        ActionButton(T("恢复默认","Defaults"),15,471,95,false,()=>SetSelection(EditingHover ? MetricCatalog.DefaultHover : DialStrip.Keys));
-        ActionButton(EditingHover ? T("同任务栏","Taskbar") : T("同浮窗","Popup"),112,471,86,false,
-            ()=>SetSelection(EditingHover ? _slots : _hover));
-        ActionButton(T("全选","All"),202,471,54,false,()=>SetSelection(MetricCatalog.All));
-        ActionButton(T("清空","Clear"),257,471,57,false,()=>SetSelection([]));
-        ActionButton(T("调整排列","Order"),319,471,109,false,()=>{ _orderHover=EditingHover; SwitchPage("Order"); });
-        RefreshResults();
+        // Keep the grid stable while filtering. Only the binding of each cell changes.
+        for (int i=0;i<MetricCatalog.All.Length;i++)
+        {
+            int n=i;
+            var tile=Add("",25+155*(n%4),155+37*(n/4),148,33,
+                (g,over)=>DrawTile(g,n,over),()=>{ if(n<_matches.Count) ToggleSelection(_matches[n]); });
+            tile.AccessibleRole=AccessibleRole.CheckButton;
+            _results.Add(tile);
+        }
+        _nothing=Add(T("清除筛选","Reset filters"),65,224,534,128,(g,over)=>{
+            Box(g,new(1,1,532,126),12,Sheet,over ? Ice : Edge);
+            Symbol(g,"search",267,28,Ice);
+            Label(g,T("没有匹配的监控项","No matching metrics"),12,62,510,16,Title,true,Center);
+            Label(g,T("点击此处清除筛选","Click to reset filters"),12,94,510,13,Ice,false,Center);
+        },()=>_clear.PerformClick());
+        _nothing.Visible=false;
+        ActionButton(T("恢复默认","Defaults"),15,471,93,false,()=>SetSelection(EditingHover ? MetricCatalog.DefaultHover : DialStrip.Keys));
+        _copy=Add(CopyName,110,471,101,32,(g,over)=>DrawAction(g,CopyName,101,false,over),()=>SetSelection(EditingHover ? _slots : _hover));
+        ActionButton(T("全选","Select all"),213,471,69,false,()=>SetSelection(MetricCatalog.All));
+        ActionButton(T("清空","Clear"),284,471,51,false,()=>SetSelection([]));
+        ActionButton(T("调整排列","Order"),338,471,90,false,()=>{ _orderHover=EditingHover; SwitchPage("Order"); });
+        RestorePicker();
     }
+
+    private void RestorePicker()
+    {
+        var state=_searchState.GetValueOrDefault(_tab);
+        _filter=state.Filter;
+        _query=state.Query??"";
+        _copy!.AccessibleName=CopyName;
+        _copy.Invalidate();
+        if (_search!.Text!=_query) _search.Text=_query;
+        else RefreshResults();
+    }
+
+    private void DrawTile(Graphics g,int n,bool over)
+    {
+        if (n>=_matches.Count) return;
+        string key=_matches[n];
+        var tint=Accent(key);
+        float phase=_results[n].Phase;
+        bool on=SelectedItems.Contains(key);
+        Box(g,new(1,1,146,31),8,Mix(Sheet,tint,on ? .13f : .012f),over ? tint : on ? Color.FromArgb(136,tint) : Edge);
+        using var dot=new SolidBrush(on ? tint : Color.FromArgb(157,tint));
+        g.FillEllipse(dot,10,14,5,5);
+        Label(g,_results[n].AccessibleName??"",22,16,101,13.4f,on ? Title : Muted,on);
+        if (!on)
+        {
+            if(phase<1)
+            {
+                using var dust=new SolidBrush(Color.FromArgb((int)(225*(1-phase)),tint));
+                for(int j=0;j<8;j++)
+                {
+                    float a=j*MathF.PI/4+phase*.45f;
+                    float r=4+phase*(j%2==0 ? 12 : 8);
+                    float d=3-phase*1.8f;
+                    g.FillEllipse(dust,128+r*MathF.Cos(a),15+r*.83f*MathF.Sin(a),d,d);
+                }
+            }
+            return;
+        }
+        Motion.Shine(g,new(1,1,146,31),8,phase,tint);
+        float spring=phase>=1 ? 1 : 1-.45f*MathF.Exp(-5*phase)*MathF.Cos(10*phase);
+        var state=g.Save();
+        g.TranslateTransform(129.5f,16.5f);
+        g.ScaleTransform(spring,spring);
+        g.TranslateTransform(-129.5f,-16.5f);
+        g.FillEllipse(dot,122,9,15,15);
+        using var p=new Pen(Surface,1.65f) { StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round };
+        g.DrawLines(p,new PointF[] {new(126,16),new(128.5f,18.5f),new(133,14)});
+        g.Restore(state);
+    }
+
+    private Rectangle HeaderBounds => new(0,Px(66*ScaleUi),Width,Px(49*ScaleUi));
 
     private void RefreshResults()
     {
-        SuspendLayout();
-        foreach (var face in _results) face.Dispose();
-        _results.Clear();
         string query=_query.Trim().Replace(" ","");
-        var keys=MetricCatalog.All.Where(k=>(_filter==0 || _filter==MetricCatalog.Group(k))
-            && MetricCatalog.Search(k,NameOf(k),query)).ToArray();
-        _found=keys.Length;
-        for (int i=0;i<Math.Min(PageSize,keys.Length-_offset);i++)
+        _matches.Clear();
+        foreach (var key in MetricCatalog.All)
+            if ((_filter==0 || _filter==MetricCatalog.Group(key)) &&
+                (query.Length==0 || MetricCatalog.Search(key,NameOf(key),query))) _matches.Add(key);
+        SuspendLayout();
+        try
         {
-            string key=keys[_offset+i];
-            var color=Accent(key);
-            var b=Add(NameOf(key),25+155*(i%4),155+37*(i/4),148,33,(g,over)=>{
-                bool on=SelectedItems.Contains(key);
-                Box(g,new(1,1,146,31),7,Color.FromArgb(on?34:over?24:9,color),
-                    over ? color : Color.FromArgb(on ? 130 : 36,color));
-                using var dot=new SolidBrush(color);
-                g.FillEllipse(dot,10,14,5,5);
-                Label(g,NameOf(key),22,16,101,13.5f,on ? Title : Muted,on);
-                if (on)
+            for (int i=0;i<_results.Count;i++)
+            {
+                var tile=_results[i];
+                if (i>=_matches.Count)
                 {
-                    using var p=new Pen(color,1.8f);
-                    g.DrawLines(p,new Point[] {new(125,16),new(129,20),new(137,12)});
+                    if(tile.AccessibleDescription==null) continue;
+                    tile.Bind(false);
+                    tile.AccessibleName=tile.AccessibleDescription=null;
+                    continue;
                 }
-            },()=>ToggleSelection(key));
-            b.AccessibleDescription=key;
-            b.AccessibleRole=AccessibleRole.CheckButton;
-            _results.Add(b);
+                string key=_matches[i];
+                if (tile.AccessibleDescription!=key)
+                {
+                    tile.AccessibleDescription=key;
+                    tile.AccessibleName=NameOf(key);
+                }
+                tile.CheckedState=SelectedItems.Contains(key);
+                tile.Bind(true);
+                tile.Invalidate();
+            }
+            _nothing!.Visible=_matches.Count==0;
+            if (_matches.Count==0) Controls.SetChildIndex(_nothing,_tabs.Count+2);
+            _clear!.Enabled=_query.Length>0 || _filter!=0;
+            _clear.Invalidate();
+            for(int i=0;i<_filters.Count;i++)
+            {
+                _filters[i].CheckedState=i==_filter;
+                _filters[i].Invalidate();
+            }
         }
-        if (_found>PageSize)
-        {
-            int page=_offset/PageSize+1, total=(_found+PageSize-1)/PageSize;
-            _results.Add(Add(T("下一页","Next"),248,76,80,32,(g,over)=>
-                Label(g,$"{page}/{total}  ›",0,16,80,14,over ? Title : Ice,true,Center),
-                ()=>{ _offset=page==total ? 0 : page*PageSize; RefreshResults(); }));
-        }
-        ResumeLayout();
-        Invalidate(true);
+        finally { ResumeLayout(false); }
+        Invalidate(new Rectangle(0,Px(68*ScaleUi),Width,Px(389*ScaleUi)));
     }
 
     private void SetSelection(IEnumerable<string> keys)
@@ -143,13 +207,23 @@ public sealed partial class SettingsForm
     private void ToggleSelection(string key)
     {
         if (!SelectedItems.Remove(key)) SelectedItems.Add(key);
-        ChangedSelection();
+        ChangedSelection(true);
     }
 
-    private void ChangedSelection()
+    private void ChangedSelection(bool single=false)
     {
         if (!EditingHover) _orderChanged=true;
         else _draft.TaskbarHoverShowAll=_hover.Count>0;
-        Invalidate(true);
+        MarkChanged();
+        for (int i=0;i<_matches.Count;i++)
+        {
+            var cell=_results[i];
+            bool value=SelectedItems.Contains(_matches[i]);
+            if (value==cell.CheckedState) continue;
+            if(single) cell.Pulse(value ? 255 : 225);
+            cell.CheckedState=value;
+            cell.Invalidate();
+        }
+        Invalidate(HeaderBounds);
     }
 }

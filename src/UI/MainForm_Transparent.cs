@@ -118,6 +118,8 @@ namespace LiteMonitor
         public MainForm()
         {
             Text="PulseBar";
+            LiteMonitor.src.UI.PanelArt.Light=_cfg.LightAppearance;
+            LiteMonitor.src.UI.Motion.Effects=_cfg.InterfaceEffects;
             // 语言加载
             if (string.IsNullOrEmpty(_cfg.Language))
             {

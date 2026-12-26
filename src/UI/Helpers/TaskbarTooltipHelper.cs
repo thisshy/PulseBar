@@ -34,7 +34,6 @@ public sealed class TaskbarTooltipHelper : IDisposable
         _delay.Stop();
         _targetForm.MouseEnter-=Enter;
         _targetForm.MouseLeave-=Leave;
-        _targetForm.MouseMove-=Move;
         _ready=_hovering=false;
         Hide();
     }
@@ -54,7 +53,6 @@ public sealed class TaskbarTooltipHelper : IDisposable
         {
             _targetForm.MouseEnter+=Enter;
             _targetForm.MouseLeave+=Leave;
-            _targetForm.MouseMove+=Move;
         }
     }
 
@@ -75,10 +73,6 @@ public sealed class TaskbarTooltipHelper : IDisposable
         _delay.Start();
     }
 
-    private void Move(object? sender, MouseEventArgs e)
-    {
-        if (_hovering && !_ready) Enter(sender,e);
-    }
 
     private void Leave(object? sender, EventArgs e)
     {

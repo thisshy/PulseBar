@@ -3,12 +3,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.8.5/PulseBar-v1.8.5-windows-x64.zip"><img src="docs/readme/download-en.png" height="38" alt="Download PulseBar v1.8.5 for Windows x64 (ZIP)"></a>
+  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.0/PulseBar-v1.9.0-windows-x64.zip"><img src="docs/readme/download-en.png" height="38" alt="Download PulseBar v1.9.0 for Windows x64 (ZIP)"></a>
   <a href="https://github.com/thisshy/PulseBar/releases"><img src="docs/readme/releases-en.png" height="38" alt="Releases"></a>
   <a href="README.md"><img src="docs/readme/language-en.png" height="38" alt="简体中文"></a>
 </p>
 
 **PulseBar** puts live hardware readings in the Windows taskbar. The default layout fits eight readings into two rows. Hover for more detail, or pick from **32 metrics** and arrange the taskbar and popup independently.
+
+<p align="center">
+  <a href="#appearance-and-motion">Appearance and motion</a> · <a href="#readings-and-settings">Readings</a> · <a href="#build-from-source">Build from source</a>
+</p>
 
 ## Get started
 
@@ -43,6 +47,26 @@ Want to know when your fans spin up? Keep CPU temperature and power in the taskb
 | System | Hostname, time, uptime, local IP address |
 
 Availability depends on the hardware, drivers and firmware. Labels can change with the selected sensor.
+
+</details>
+
+## Appearance and motion
+
+Use the sun or moon in the top-right corner of Settings to preview a theme. **Save** keeps it and **Cancel** restores the last saved theme. The taskbar and popup each remember their own search and filter while Settings is open.
+
+<p align="center">
+  <img src="docs/readme/light-en.png" width="100%" alt="PulseBar settings and hover details in the light theme">
+</p>
+
+- **Motion** follows your actions. The taskbar opens from the center. A checkmark springs into place or dissolves as you select or remove a metric. Dragging a tile previews the swap. For a still interface, turn off **General → Interface motion**.
+- **Keyboard controls** let you change pages with <kbd>Ctrl</kbd> + <kbd>Tab</kbd> and move between tiles with the arrow keys. In Order, press <kbd>Alt</kbd> and an arrow key to swap tiles.
+
+<details>
+<summary><b>Explore the history chart</b></summary>
+
+Hover for readings at a specific time. Click a legend entry to hide or show a series, or select a table row to highlight it. Choose one hour, 24 hours or seven days, then export to CSV. The screenshot uses sample data.
+
+![Hardware trends, peaks and hover readings](docs/readme/history-en.png)
 
 </details>
 
@@ -90,7 +114,7 @@ dotnet run --project tests/PulseBar.Checks.csproj -c Release -- ./bin/checks
 dotnet publish PulseBar.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ./bin/publish
 ```
 
-The first command runs the checks and renders UI previews. The second creates a runnable build in `bin/publish`. Distribute the entire folder.
+The first command runs the checks and renders UI previews. Replace the final `./bin/checks` with `--interface ./bin/views` for both themes and languages, or `--benchmark` to measure interactions. The second command creates a runnable build in `bin/publish`. Distribute the entire folder.
 
 [Taskbar renderer](src/UI/DialStrip.cs) · [Metrics](src/Core/MetricCatalog.cs) · [Sensor readings](src/System/HardwareServices/HardwareValueProvider.cs) · [Tests](tests/Program.cs)
 

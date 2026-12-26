@@ -1,149 +1,99 @@
-using System.Drawing;
-using System.Windows.Forms;
+using LiteMonitor.src.UI;
+using static LiteMonitor.src.UI.PanelArt;
 
-namespace LiteMonitor
+namespace LiteMonitor;
+
+partial class UpdateDialog
 {
-    partial class UpdateDialog
+    private readonly Label lblVersion=new(),lblStatus=new(),label1=new();
+    private readonly RichTextBox rtbChangelog=new();
+    private readonly TransferMeter progress=new();
+    private readonly SurfaceButton btnUpdate=new(){Primary=true},btnCancel=new();
+
+    private void InitializeComponent()
     {
-        /// <summary>
-        /// Required designer variable.
-        /// </summary>
-        private System.ComponentModel.IContainer components = null;
+        SuspendLayout();
+        AutoScaleMode=AutoScaleMode.Dpi;
+        AutoScaleDimensions=new SizeF(96,96);
+        ClientSize=new Size(456,342);
+        FormBorderStyle=FormBorderStyle.FixedDialog;
+        MaximizeBox=MinimizeBox=false;
+        StartPosition=FormStartPosition.CenterScreen;
+        DoubleBuffered=true;
+        BackColor=Surface;
+        ForeColor=Title;
+        Icon=Properties.Resources.AppIcon;
+        Font=new Font("Microsoft YaHei UI",9.5f);
+        HandleCreated+=(_,_)=>HistoryStyle.Caption(this);
+        label1.Bounds=new(71,17,362,29);
+        label1.Font=new Font(Font.FontFamily,13f,FontStyle.Bold);
+        label1.AutoEllipsis=true;
+        lblVersion.Bounds=new(72,48,358,22);
+        lblVersion.ForeColor=Ice;
+        lblVersion.AutoEllipsis=true;
+        rtbChangelog.Bounds=new(24,88,408,123);
+        rtbChangelog.BackColor=Sheet;
+        rtbChangelog.ForeColor=Title;
+        rtbChangelog.BorderStyle=BorderStyle.None;
+        rtbChangelog.ReadOnly=true;
+        rtbChangelog.TabIndex=2;
+        lblStatus.Bounds=new(23,229,410,23);
+        lblStatus.ForeColor=Muted;
+        lblStatus.AutoEllipsis=true;
+        progress.Bounds=new(24,258,408,6);
+        btnUpdate.Bounds=new(319,285,114,36);
+        btnUpdate.TabIndex=0;
+        btnUpdate.Click+=btnUpdate_Click;
+        btnCancel.Bounds=new(214,285,96,36);
+        btnCancel.TabIndex=1;
+        btnCancel.Click+=btnCancel_Click;
+        AcceptButton=btnUpdate;
+        Controls.AddRange([label1,lblVersion,rtbChangelog,lblStatus,progress,btnCancel,btnUpdate]);
+        ResumeLayout(true);
+    }
 
-        private System.Windows.Forms.Label lblVersion;
-        private System.Windows.Forms.RichTextBox rtbChangelog;
-        private System.Windows.Forms.ProgressBar progress;
-        private System.Windows.Forms.Button btnUpdate;
-        private System.Windows.Forms.Button btnCancel;
-        // [新增] 状态标签：显示下载速度和进度
-        private System.Windows.Forms.Label lblStatus;
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Prepare(e.Graphics,ClientSize,456,342);
+        Brand(e.Graphics,21,21,40);
+        Box(e.Graphics,new(18,77,420,144),10,Sheet,Edge);
+    }
 
-        /// <summary>
-        /// Clean up any resources being used.
-        /// </summary>
-        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+    private sealed class TransferMeter : Control
+    {
+        private readonly System.Windows.Forms.Timer _timer=new() {Interval=32};
+        private int _percent;
+        private ProgressBarStyle _style;
+        internal TransferMeter()
+        {
+            DoubleBuffered=true;
+            TabStop=false;
+            BackColor=Surface;
+            _timer.Tick+=(_,_)=>Invalidate();
+        }
+        internal ProgressBarStyle Style
+        {
+            get=>_style;
+            set{ _style=value; _timer.Enabled=Motion.Allowed && value==ProgressBarStyle.Marquee; Invalidate(); }
+        }
+        internal int Value { get=>_percent; set{_percent=Math.Clamp(value,0,100);Invalidate();} }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g=e.Graphics;
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            Box(g,ClientRectangle,Height/2f,Raised);
+            float w=Width*_percent/100f,x=0;
+            if(_style==ProgressBarStyle.Marquee)
+            {
+                w=Width*.31f;
+                x=_timer.Enabled?(Width-w)*(.5f-.5f*MathF.Cos(Environment.TickCount64%1500*MathF.PI/750)) : 0;
+            }
+            if (w>0) Box(g,new(x,0,w,Height),Height/2f,Ice);
+        }
         protected override void Dispose(bool disposing)
         {
-            if (disposing && (components != null))
-            {
-                components.Dispose();
-            }
+            if(disposing) _timer?.Dispose();
             base.Dispose(disposing);
         }
-
-        #region Windows Form Designer generated code
-
-        /// <summary>
-        /// Required method for Designer support - do not modify
-        /// the contents of this method with the code editor.
-        /// </summary>
-        private void InitializeComponent()
-        {
-            lblVersion = new Label();
-            rtbChangelog = new RichTextBox();
-            progress = new ProgressBar();
-            btnUpdate = new Button();
-            btnCancel = new Button();
-            lblStatus = new Label();
-            label1 = new Label();
-            SuspendLayout();
-            // 
-            // lblVersion
-            // 
-            lblVersion.AutoSize = true;
-            lblVersion.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold);
-            lblVersion.Location = new Point(79, 52);
-            lblVersion.Name = "lblVersion";
-            lblVersion.Size = new Size(186, 22);
-            lblVersion.TabIndex = 0;
-            lblVersion.Text = "PulseBar_v1.0.6";
-            lblVersion.TextAlign = ContentAlignment.MiddleCenter;
-            // 
-            // rtbChangelog
-            // 
-            rtbChangelog.BackColor = SystemColors.ControlLight;
-            rtbChangelog.BorderStyle = BorderStyle.None;
-            rtbChangelog.Font = new Font("Microsoft YaHei UI", 10F);
-            rtbChangelog.Location = new Point(23, 91);
-            rtbChangelog.Name = "rtbChangelog";
-            rtbChangelog.ReadOnly = true;
-            rtbChangelog.Size = new Size(319, 121);
-            rtbChangelog.TabIndex = 1;
-            rtbChangelog.Text = "";
-            // 
-            // progress
-            // 
-            progress.Location = new Point(23, 245);
-            progress.Name = "progress";
-            progress.Size = new Size(300, 22);
-            progress.TabIndex = 2;
-            // 
-            // btnUpdate
-            // 
-            btnUpdate.Location = new Point(82, 285);
-            btnUpdate.Name = "btnUpdate";
-            btnUpdate.Size = new Size(80, 30);
-            btnUpdate.TabIndex = 3;
-            btnUpdate.Text = "立即更新";
-            btnUpdate.UseVisualStyleBackColor = true;
-            btnUpdate.Click += btnUpdate_Click;
-            // 
-            // btnCancel
-            // 
-            btnCancel.Location = new Point(185, 285);
-            btnCancel.Name = "btnCancel";
-            btnCancel.Size = new Size(80, 30);
-            btnCancel.TabIndex = 4;
-            btnCancel.Text = "取消";
-            btnCancel.UseVisualStyleBackColor = true;
-            btnCancel.Click += btnCancel_Click;
-            // 
-            // lblStatus
-            // 
-            lblStatus.AutoSize = true;
-            lblStatus.Font = new Font("Microsoft YaHei UI", 9F);
-            lblStatus.ForeColor = SystemColors.GrayText;
-            lblStatus.Location = new Point(23, 225);
-            lblStatus.Name = "lblStatus";
-            lblStatus.Size = new Size(56, 17);
-            lblStatus.TabIndex = 5;
-            lblStatus.Text = "准备就绪";
-            // 
-            // label1
-            // 
-            label1.AutoSize = true;
-            label1.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold);
-            label1.Location = new Point(122, 18);
-            label1.Name = "label1";
-            label1.Size = new Size(106, 22);
-            label1.TabIndex = 6;
-            label1.Text = "发现新版本！";
-            label1.TextAlign = ContentAlignment.TopCenter;
-            // 
-            // UpdateDialog
-            // 
-            AutoScaleDimensions = new SizeF(7F, 17F);
-            AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(348, 335);
-            Controls.Add(label1);
-            Controls.Add(lblStatus);
-            Controls.Add(btnCancel);
-            Controls.Add(btnUpdate);
-            Controls.Add(progress);
-            Controls.Add(rtbChangelog);
-            Controls.Add(lblVersion);
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            Name = "UpdateDialog";
-            StartPosition = FormStartPosition.CenterScreen;
-            Text = "PulseBar";
-            ResumeLayout(false);
-            PerformLayout();
-        }
-
-        #endregion
-
-        private Label label1;
     }
 }

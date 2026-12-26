@@ -8,6 +8,8 @@ static void Check(bool pass, string info)
     if (!pass) throw new InvalidOperationException(info);
 }
 
+if (args is ["--interface",var dest]) { Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException); InterfaceCheck.Run(dest); return; }
+if (args is ["--benchmark"]) { InteractionCheck.Run(); return; }
 if (args is ["--storage"]) { PersistenceCheck.Run(); return; }
 if (args is ["--hardware"]) { HardwareCheck.Run(); return; }
 

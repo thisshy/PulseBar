@@ -1,4 +1,5 @@
 using LiteMonitor.src.Core;
+using LiteMonitor.src.UI;
 using LiteMonitor.src.UI.Helpers;
 using System;
 using System.Collections.Generic;
@@ -10,6 +11,8 @@ namespace LiteMonitor
 {
     public class TaskbarForm : Form
     {
+        private readonly Motion _intro;
+        private bool _presented;
         private readonly Settings _cfg;
         private readonly UIController _ui;
         private readonly MainForm _mainForm;
@@ -39,6 +42,7 @@ namespace LiteMonitor
 
         public TaskbarForm(Settings cfg, UIController ui, MainForm mainForm)
         {
+            _intro = new Motion(Invalidate);
             _cfg = cfg;
             _ui = ui;
             _mainForm = mainForm;
@@ -102,6 +106,7 @@ namespace LiteMonitor
             if (disposing)
             {
                 _winHelper?.RestoreTaskbar();
+                _intro?.Dispose();
                 _timer.Stop();
                 _timer.Dispose();
                 _currentMenu?.Dispose();
@@ -244,6 +249,8 @@ namespace LiteMonitor
 
             if (_cols == null) return;
             var g = e.Graphics;
+            if (!_presented && Width>1 && Height>1) { _presented=true; _intro.Start(295); }
+            if (_intro.Running) Motion.Reveal(g,ClientSize,_intro.Progress,false);
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
