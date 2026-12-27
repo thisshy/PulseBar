@@ -25,6 +25,17 @@ using (var menu = MenuManager.Build(null!, config, null))
     var commands = menu.Items.OfType<ToolStripMenuItem>().ToArray();
     Check(commands.Length == 4 && commands.All(i => !i.HasDropDownItems), "Four monitoring commands, no utility submenus");
 }
+foreach (int dpi in new[] { 96, 120, 144, 168, 192, 240 })
+{
+    var layout = new MenuManager.CommandLayout(dpi);
+    int rowHeight = (int)MathF.Round(30 * layout.Scale);
+    foreach (int labelWidth in new[] { 26, 72, 181 })
+    {
+        var text = layout.TextBounds(layout.WidthFor(labelWidth), rowHeight);
+        Check(text.Left - layout.IconCenter >= 15 * layout.Scale, "Menu icon and text must not overlap");
+        Check(text.Width >= labelWidth && text.Top + text.Bottom == rowHeight, "Menu text fits and shares icon center");
+    }
+}
 var output = Directory.CreateDirectory(args[0]).FullName;
 void Render(string name, int height, bool estimated, params float?[] values)
 {

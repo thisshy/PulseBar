@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.1/PulseBar-v1.9.1-windows-x64.zip"><img src="docs/readme/download-en.png" height="38" alt="Download PulseBar v1.9.1 for Windows x64 (ZIP)"></a>
+  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.2/PulseBar-v1.9.2-windows-x64.zip"><img src="docs/readme/download-en.png" height="38" alt="Download PulseBar v1.9.2 for Windows x64 (ZIP)"></a>
   <a href="https://github.com/thisshy/PulseBar/releases"><img src="docs/readme/releases-en.png" height="38" alt="Releases"></a>
   <a href="README.md"><img src="docs/readme/language-en.png" height="38" alt="简体中文"></a>
 </p>

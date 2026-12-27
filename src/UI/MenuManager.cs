@@ -6,18 +6,40 @@ namespace LiteMonitor;
 
 public static class MenuManager
 {
+    // The taskbar and tray share one icon column. WinForms' image margin does not
+    // always scale with the menu font, so place both columns in the full row.
+    private const TextFormatFlags LabelFlags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+        TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter;
+
+    internal readonly record struct CommandLayout(int Dpi)
+    {
+        public float Scale => Dpi / 96f;
+        public int IconCenter => (int)MathF.Round(16 * Scale);
+        public int TextLeft => (int)MathF.Round(32 * Scale);
+        public int RightInset => (int)MathF.Round(14 * Scale);
+        public int WidthFor(int labelWidth) => TextLeft + labelWidth + RightInset;
+        public Rectangle TextBounds(int width, int height) => new(TextLeft, 0, width - TextLeft - RightInset, height);
+    }
+
     internal static ContextMenuStrip CreateMenu(bool choices)
     {
         var menu=new ContextMenuStrip {
-            ShowImageMargin=!choices, ShowCheckMargin=choices, ShowItemToolTips=true,
+            ShowImageMargin=false, ShowCheckMargin=choices, ShowItemToolTips=true,
             Renderer=new StripRenderer(choices), BackColor=Sheet, ForeColor=Title
         };
         menu.Opening+=(_,_)=>{
             menu.BackColor=Sheet;
             menu.ForeColor=Title;
-            int pad=(int)MathF.Round(6*menu.DeviceDpi/96f);
-            foreach(ToolStripItem item in menu.Items)
-                if(item is ToolStripMenuItem) item.Padding=new Padding(pad,pad,pad*2,pad);
+            var layout = new CommandLayout(menu.DeviceDpi);
+            int pad = (int)MathF.Round(6 * layout.Scale);
+            int labelWidth = 0;
+            foreach (var item in menu.Items.OfType<ToolStripMenuItem>())
+            {
+                item.Padding = new Padding(pad, pad, pad * 2, pad);
+                if (!choices)
+                    labelWidth = Math.Max(labelWidth, TextRenderer.MeasureText(item.Text, item.Font, Size.Empty, LabelFlags).Width);
+            }
+            if (!choices) menu.MinimumSize = new Size(layout.WidthFor(labelWidth), 0);
         };
         return menu;
     }
@@ -34,12 +56,20 @@ public static class MenuManager
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
         {
             using var pen=new Pen(Edge);
-            e.Graphics.DrawLine(pen,9,e.Item.Height/2,e.Item.Width-9,e.Item.Height/2);
+            int width = choices ? e.Item.Width : e.ToolStrip?.ClientSize.Width ?? e.Item.Width;
+            int inset = choices ? 9 : (int)MathF.Round(8 * (e.ToolStrip?.DeviceDpi ?? 96) / 96f);
+            e.Graphics.DrawLine(pen, inset, e.Item.Height / 2, width - inset, e.Item.Height / 2);
         }
         private static bool IsExit(ToolStripItem item) => item.Owner is ToolStrip owner && owner.Items.IndexOf(item)==4;
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
             e.TextColor=!choices && IsExit(e.Item) ? Coral : e.Item.Selected ? Ice : Title;
+            if (!choices && e.ToolStrip is { } strip)
+            {
+                var layout = new CommandLayout(strip.DeviceDpi);
+                e.TextRectangle = layout.TextBounds(strip.ClientSize.Width, e.Item.Height);
+                e.TextFormat = LabelFlags;
+            }
             base.OnRenderItemText(e);
         }
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
@@ -54,13 +84,14 @@ public static class MenuManager
             var g=e.Graphics;
             var state=g.Save();
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            if(e.Item.Selected) Box(g,new(4,1,e.Item.Width-8,e.Item.Height-2),7,Selected);
+            int width = choices ? e.Item.Width : e.ToolStrip?.ClientSize.Width ?? e.Item.Width;
+            if(e.Item.Selected) Box(g,new(4,1,width-8,e.Item.Height-2),7,Selected);
             if(!choices)
             {
                 int i=e.Item.Owner?.Items.IndexOf(e.Item)??0;
-                float s=Math.Min(e.Item.Height/30f,(e.Item.Owner?.DeviceDpi??96)/96f);
-                g.TranslateTransform(16*s,e.Item.Height/2f);
-                g.ScaleTransform(s*.8f,s*.8f);
+                var layout = new CommandLayout(e.ToolStrip?.DeviceDpi ?? 96);
+                g.TranslateTransform(layout.IconCenter, e.Item.Height / 2f);
+                g.ScaleTransform(layout.Scale * .8f, layout.Scale * .8f);
                 Symbol(g,i switch {0=>"dial",1=>"pulse",2=>"NET.Down",_=>"start"},0,0,
                     i switch {0=>Ice,1=>Lilac,2=>Mint,_=>Coral});
             }
