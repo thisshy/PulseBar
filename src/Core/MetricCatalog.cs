@@ -18,7 +18,27 @@ internal static class MetricCatalog
     {
         var chosen = keys?.Where(k=>All.Contains(k)).Distinct().ToArray();
         if (chosen==null || (chosen.Length==0 && keys!.Any())) return DefaultHover.ToArray();
-        return chosen;
+        // Keep each group at its first selected position and preserve the order inside it.
+        return chosen.GroupBy(HoverBlock).SelectMany(block=>block).ToArray();
+    }
+
+    internal static string HoverBlock(string key) =>
+        key.StartsWith("CPU.",StringComparison.Ordinal) ? "CPU" :
+        key.StartsWith("GPU.",StringComparison.Ordinal) ? "GPU" : key;
+
+    internal static void SwapHover(List<string> keys,int a,int b)
+    {
+        string left=HoverBlock(keys[a]), right=HoverBlock(keys[b]);
+        if (left==right)
+        {
+            (keys[a],keys[b])=(keys[b],keys[a]);
+            return;
+        }
+        var blocks=keys.GroupBy(HoverBlock).ToList();
+        int i=blocks.FindIndex(g=>g.Key==left), j=blocks.FindIndex(g=>g.Key==right);
+        (blocks[i],blocks[j])=(blocks[j],blocks[i]);
+        keys.Clear();
+        foreach(var block in blocks) keys.AddRange(block);
     }
 
     internal static string Name(string key,bool zh)

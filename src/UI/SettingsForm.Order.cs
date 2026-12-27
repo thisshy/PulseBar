@@ -28,8 +28,14 @@ public sealed partial class SettingsForm
             Label(g,caption,77,378,542,13,Muted);
         }
         string tip=T("选中卡片后按 Alt + 方向键交换","Use Alt + arrow keys to swap tiles");
+        if (_orderHover) tip=T("CPU、GPU 各自成组，组内可换位，跨组整体移动","CPU and GPU stay grouped. Drag within or swap groups.");
         if (_drag>=0 && _hoverSlot>=0 && _hoverSlot!=_drag)
-            tip=NameOf(Ordered[_drag])+"   ⇄   "+NameOf(Ordered[_hoverSlot]);
+        {
+            string from=Ordered[_drag], to=Ordered[_hoverSlot];
+            bool blocks=_orderHover && MetricCatalog.HoverBlock(from)!=MetricCatalog.HoverBlock(to);
+            string LabelFor(string key)=>blocks && MetricCatalog.HoverBlock(key)!=key ? MetricCatalog.HoverBlock(key) : NameOf(key);
+            tip=LabelFor(from)+"   ⇄   "+LabelFor(to);
+        }
         Label(g,tip,25,487,404,12.5f,_drag>=0?Ice:Muted);
     }
 
@@ -86,11 +92,17 @@ public sealed partial class SettingsForm
     private void Swap(int a,int b)
     {
         var list=Ordered;
-        (list[a],list[b])=(list[b],list[a]);
-        if (!_orderHover) _orderChanged=true;
-        MarkChanged();
-        foreach(int i in new[]{a,b})
+        var before=list.ToArray();
+        if (_orderHover) MetricCatalog.SwapHover(list,a,b);
+        else
         {
+            (list[a],list[b])=(list[b],list[a]);
+            _orderChanged=true;
+        }
+        MarkChanged();
+        for(int i=0;i<list.Count;i++)
+        {
+            if (before[i]==list[i]) continue;
             var tile=_cards[i];
             tile.AccessibleName=NameOf(list[i]);
             tile.Pulse(250);

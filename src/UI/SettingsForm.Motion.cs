@@ -125,7 +125,12 @@ public sealed partial class SettingsForm
         if (x<0 || x>3 || y<0) return true;
         int next=pairs ? (y/2)*8+x*2+y%2 : y*4+x;
         if (next>=n) return true;
-        if (swapping) Swap(now,next);
+        if (swapping)
+        {
+            string moving=Ordered[now];
+            Swap(now,next);
+            next=Ordered.IndexOf(moving);
+        }
         cells[next].Focus();
         return true;
     }

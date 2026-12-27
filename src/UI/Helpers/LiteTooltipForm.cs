@@ -87,18 +87,37 @@ internal sealed class LiteTooltipForm : Form
         base.Dispose(disposing);
     }
 
-    internal static Size DesignSize(MetricItem[] data)
+    internal static Size DesignSize(MetricItem[] data) => Measure(data).Size;
+
+    // The uptime header spans both columns. Split the rest as evenly as possible
+    // without separating adjacent readings from the same CPU or GPU block.
+    internal static (Size Size,int LeftCount) Measure(MetricItem[] data)
     {
-        int top = data.Length>0 && data[0].Key=="DASH.Uptime" ? 1 : 0;
-        int count = data.Length-top;
-        int cols = count>12 ? 2 : 1;
-        int width = data.Any(m=>m.Key is "DASH.IP" or "DASH.HOST" or "DASH.Time") ? 276 : 242;
-        return new(width*cols, (top==1 ? 63 : 12) + ((count+cols-1)/cols)*(cols==1 ? 39 : 34)+12);
+        int top=data.Length>0 && data[0].Key=="DASH.Uptime" ? 1 : 0;
+        int count=data.Length-top;
+        bool two=count>12;
+        int left=count;
+        if(two)
+        {
+            int middle=(count+1)/2;
+            left=middle;
+            string block=MetricCatalog.HoverBlock(data[top+middle].Key);
+            if (MetricCatalog.HoverBlock(data[top+middle-1].Key)==block)
+            {
+                int first=middle-1, end=middle+1;
+                while(first>0 && MetricCatalog.HoverBlock(data[top+first-1].Key)==block) first--;
+                while(end<count && MetricCatalog.HoverBlock(data[top+end].Key)==block) end++;
+                left=count-first<end ? first : end;
+            }
+        }
+        int width=data.Any(m=>m.Key is "DASH.IP" or "DASH.HOST" or "DASH.Time") ? 276 : 242;
+        int rows=Math.Max(left,count-left);
+        return (new Size(width*(two?2:1), (top==1?63:12)+rows*(two?34:39)+12),left);
     }
 
     internal static void Draw(Graphics g, Size size, Settings cfg, MetricItem[] data)
     {
-        Size design=DesignSize(data);
+        var (design,left)=Measure(data);
         int w=design.Width, h=design.Height;
         var saved = g.Save();
         Prepare(g,size,w,h);
@@ -119,13 +138,12 @@ internal sealed class LiteTooltipForm : Form
         }
         int count=data.Length-start;
         bool two=count>12;
-        int rows=two ? (count+1)/2 : count;
         int width=two ? w/2 : w;
         int step=two ? 34 : 39;
         if (two) g.DrawLine(line,width,start==0 ? 16 : 67,width,h-16);
         for (int i=0;i<count;i++)
         {
-            int row=i%rows, x=(i/rows)*width;
+            int row=i<left ? i : i-left, x=i<left ? 0 : width;
             int y=(start==0 ? 12 : 63)+step*row+step/2;
             var item=data[i+start];
             string key=item.Key;

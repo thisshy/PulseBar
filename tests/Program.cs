@@ -124,6 +124,10 @@ using (var form=new LiteMonitor.src.UI.SettingsForm(config,null,null!))
     Click("调整排列"); Snap("order-all");
     Click("任务栏"); Click("恢复默认"); form.CommitDraft();
     Click("浮窗"); Snap("hover-settings");
+    Click("显存占用"); Click("CPU 电压"); form.CommitDraft();
+    Check(config.HoverKeys.SequenceEqual(["DASH.Uptime","CPU.Load","CPU.Temp","CPU.Clock","CPU.Power","CPU.Voltage",
+        "GPU.Load","GPU.VRAM","MEM.Load","DISK.Temp","NET.Up","NET.Down"]),"Picker inserts new CPU and GPU readings next to their peers");
+    Click("恢复默认");
     Click("全选"); form.CommitDraft();
     Check(config.DeepClone().HoverKeys.SequenceEqual(MetricCatalog.All),"All selections survive serialization");
     Check(config.HoverKeys.Length==32 && config.MonitorItems.Count(m=>m.VisibleInTaskbar)==8,"Independent lists");
@@ -191,6 +195,29 @@ foreach(var eight in all.Chunk(8))
     using(var g=Graphics.FromImage(image)) DialStrip.Paint(g,cols,image.Size);
     image.Save(Path.Combine(output,$"strip-{++page}.png"),ImageFormat.Png);
 }
+// Entries added late must move into the first block, without sorting unrelated keys.
+var mixed=MetricCatalog.NormalizeHover(["DASH.Uptime","GPU.Load","MEM.Load","CPU.Clock","GPU.VRAM","NET.Up","CPU.Fan","CPU.Pump","GPU.Fan"]);
+Check(mixed.SequenceEqual(["DASH.Uptime","GPU.Load","GPU.VRAM","GPU.Fan","MEM.Load","CPU.Clock","CPU.Fan","CPU.Pump","NET.Up"]),"Stable groups from older preferences");
+Check(MetricCatalog.NormalizeHover(mixed).SequenceEqual(mixed),"Grouping is idempotent");
+var moving=mixed.ToList();
+MetricCatalog.SwapHover(moving,1,2);
+Check(moving[1]=="GPU.VRAM" && moving[2]=="GPU.Load","Manual order within a block");
+MetricCatalog.SwapHover(moving,2,7);
+Check(moving.SequenceEqual(["DASH.Uptime","CPU.Clock","CPU.Fan","CPU.Pump","MEM.Load","GPU.VRAM","GPU.Load","GPU.Fan","NET.Up"]),"Moving a whole group");
+foreach (string chip in new[]{"CPU","GPU"})
+{
+    var block=all.Where(x=>MetricCatalog.HoverBlock(x.Key)==chip).ToArray();
+    var rest=all.Where(x=>MetricCatalog.HoverBlock(x.Key)!=chip && x.Key!="DASH.Uptime").ToArray();
+    for(int n=13;n<=31;n++)
+    for(int at=0;at<=n-block.Length;at++)
+    {
+        MetricItem[] sample=[Sample("DASH.Uptime",null),..rest.Take(at),..block,..rest.Skip(at).Take(n-block.Length-at)];
+        var (size,left)=LiteMonitor.src.UI.Helpers.LiteTooltipForm.Measure(sample);
+        Check(left<=at || left>=at+block.Length,"A processor group must not span columns");
+        Check(size.Height==75+34*Math.Max(left,n-left),"Both columns fit the popup");
+    }
+}
+Console.WriteLine("PASS: grouped CPU/GPU, cross-group swap, column boundaries");
 void Popup(string name, int scale, MetricItem[] data)
 {
     var size=LiteMonitor.src.UI.Helpers.LiteTooltipForm.DesignSize(data);

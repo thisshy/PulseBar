@@ -213,7 +213,13 @@ public sealed partial class SettingsForm
     private void ChangedSelection(bool single=false)
     {
         if (!EditingHover) _orderChanged=true;
-        else _draft.TaskbarHoverShowAll=_hover.Count>0;
+        else
+        {
+            var grouped=MetricCatalog.NormalizeHover(_hover);
+            _hover.Clear();
+            _hover.AddRange(grouped);
+            _draft.TaskbarHoverShowAll=_hover.Count>0;
+        }
         MarkChanged();
         for (int i=0;i<_matches.Count;i++)
         {

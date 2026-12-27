@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.0/PulseBar-v1.9.0-windows-x64.zip"><img src="docs/readme/download-en.png" height="38" alt="Download PulseBar v1.9.0 for Windows x64 (ZIP)"></a>
+  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.1/PulseBar-v1.9.1-windows-x64.zip"><img src="docs/readme/download-en.png" height="38" alt="Download PulseBar v1.9.1 for Windows x64 (ZIP)"></a>
   <a href="https://github.com/thisshy/PulseBar/releases"><img src="docs/readme/releases-en.png" height="38" alt="Releases"></a>
   <a href="README.md"><img src="docs/readme/language-en.png" height="38" alt="简体中文"></a>
 </p>
@@ -30,6 +30,7 @@ Want to know when your fans spin up? Keep CPU temperature and power in the taskb
   <img src="docs/readme/views-en.png" width="100%" alt="Taskbar settings with 32 selectable metrics on the left. A hover popup with sample uptime, clock speed, temperature, power and network readings on the right.">
 </p>
 
+- **Popup groups** keep CPU readings together and GPU readings together, including VRAM. Reorder items within a group or drag between groups to swap entire blocks. Each group stays in one column.
 - **Order** lets you drag one tile onto another to swap them. Each column holds two readings. An odd item gets its own column. The default layout uses 288 pixels of width on a 40-pixel taskbar.
 - **Sensors** lets you select a GPU, disk, network adapter or fan source. If you have several drives or network connections, pick the one you want to follow.
 - **Monitor History** shows up to seven days of temperature, load, clock speed, power and frame rate. Open **Traffic History** from the same right-click menu for upload and download totals.
