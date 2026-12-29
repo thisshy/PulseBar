@@ -11,6 +11,7 @@ namespace LiteMonitor.src.Core
     public class TrafficData
     {
         // Key格式: "2023-10-27"
+        [System.Text.Json.Serialization.JsonRequired]
         public Dictionary<string, DailyRecord> History { get; set; } = new Dictionary<string, DailyRecord>();
     }
 
@@ -23,9 +24,8 @@ namespace LiteMonitor.src.Core
     // === 管理器 (静态单例) ===
     public static class TrafficLogger
     {
-        private static readonly string _filePath = Path.Combine(AppContext.BaseDirectory, "TrafficHistory.json");
-        private static readonly string _backupPath = Path.Combine(AppContext.BaseDirectory, "TrafficHistory.json.bak");
-        private static readonly string _tempPath = Path.Combine(AppContext.BaseDirectory, "TrafficHistory.json.tmp");
+        private static readonly SnapshotFile Store = new("TrafficHistory.json");
+        private static readonly JsonSerializerOptions SaveOptions = new() { WriteIndented = true };
         private static readonly object _ioLock = new object(); // 文件锁
         private static readonly object _dataLock = new object(); // 数据锁
         // ====== 新增缓存字段 ======
@@ -39,8 +39,10 @@ namespace LiteMonitor.src.Core
         {
             lock (_ioLock)
             {
-                TrafficData loaded = TryLoadFile(_filePath) ?? TryLoadFile(_backupPath) ?? new TrafficData();
-                loaded.History ??= new Dictionary<string, DailyRecord>();
+                TrafficData loaded = Store.Load(TryLoadFile, data => data.History.Values.All(v => v != null))
+                    ?? new TrafficData();
+                foreach (var key in loaded.History.Where(p => p.Value == null).Select(p => p.Key).ToArray())
+                    loaded.History.Remove(key);
                 lock (_dataLock)
                 {
                     Data = loaded;
@@ -55,7 +57,8 @@ namespace LiteMonitor.src.Core
                 if (!File.Exists(path)) return null;
 
                 string json = File.ReadAllText(path);
-                return JsonSerializer.Deserialize<TrafficData>(json) ?? new TrafficData();
+                var data = JsonSerializer.Deserialize<TrafficData>(json);
+                return data?.History == null ? null : data;
             }
             catch (Exception ex)
             {
@@ -82,44 +85,6 @@ namespace LiteMonitor.src.Core
                         Download = kv.Value?.Download ?? 0
                     })
             };
-        }
-
-        private static void AtomicWrite(string json)
-        {
-            string? dir = Path.GetDirectoryName(_filePath);
-            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                Directory.CreateDirectory(dir);
-
-            File.WriteAllText(_tempPath, json);
-
-            if (File.Exists(_filePath))
-            {
-                try { File.Copy(_filePath, _backupPath, true); }
-                catch (Exception ex) { Debug.WriteLine($"[TrafficLogger] 写入备份失败: {ex.Message}"); }
-            }
-
-            File.Move(_tempPath, _filePath, true);
-        }
-
-        private static void CleanupTempFile()
-        {
-            try
-            {
-                if (File.Exists(_tempPath)) File.Delete(_tempPath);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[TrafficLogger] 清理临时文件失败: {ex.Message}");
-            }
-        }
-
-        private static string SerializeSnapshot()
-        {
-            var opt = new JsonSerializerOptions { WriteIndented = true };
-            lock (_dataLock)
-            {
-                return JsonSerializer.Serialize(CloneDataUnsafe(), opt);
-            }
         }
 
         private static DailyRecord GetOrCreateTodayRecordUnsafe(string key)
@@ -149,13 +114,13 @@ namespace LiteMonitor.src.Core
             {
                 try
                 {
-                    string json = SerializeSnapshot();
-                    AtomicWrite(json);
+                    TrafficData snapshot;
+                    lock (_dataLock) snapshot = CloneDataUnsafe();
+                    Store.Save(snapshot, SaveOptions);
                 }
                 catch (Exception ex)
                 {
                     Debug.WriteLine($"[TrafficLogger] 保存历史流量失败: {ex.Message}");
-                    CleanupTempFile();
                 }
             }
         }

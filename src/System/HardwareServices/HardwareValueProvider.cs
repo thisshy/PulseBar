@@ -214,7 +214,7 @@ namespace LiteMonitor.src.SystemServices
                     PreCacheAllSensors(_sensorMap);
                 }
                 bool Missing(string key, string pref) => string.IsNullOrEmpty(pref) && _cfg.IsAnyEnabled(key) &&
-                    (!_manualSensorCache.TryGetValue(key,out var sensor) || sensor.Value==null);
+                    (!_manualSensorCache.TryGetValue(key,out var sensor) || !ValidSpeed(sensor.Value));
                 _fans.Update(Missing("CPU.Fan",_cfg.PreferredCpuFan),Missing("CASE.Fan",_cfg.PreferredCaseFan));
             }
         }
@@ -223,6 +223,8 @@ namespace LiteMonitor.src.SystemServices
         // ===========================================================
         // ===================== 公共取值入口 =========================
         // ===========================================================
+        private static bool ValidSpeed(float? value) => value is >=0 and <float.PositiveInfinity;
+
         public float? GetStartupValue(string key)
         {
             if (_lastValidMap.TryGetValue(key, out float lastVal)) return lastVal;
@@ -433,11 +435,10 @@ namespace LiteMonitor.src.SystemServices
                     case "CPU.Pump":
                     case "CASE.Fan":
                     case "GPU.Fan":
-                        if (_manualSensorCache.TryGetValue(key, out var sFan))
-                        {
-                            result = sFan.Value;
-                        }
-                        result ??= _fans.Get(key);
+                        // An unavailable fan is distinct from a valid 0 RPM reading.
+                        skipGenericFallback = true;
+                        if (_manualSensorCache.TryGetValue(key, out var sFan)) result = sFan.Value;
+                        if (!ValidSpeed(result)) result = _fans.Get(key);
                         if (result.HasValue && result.Value < 10000f) 
                             _cfg.UpdateMaxRecord(key, result.Value);
                         break;

@@ -177,6 +177,9 @@ namespace LiteMonitor
 
         internal MetricItem[] HoverItems { get; private set; } = [];
         private readonly Dictionary<string,float?> _readings = new();
+        // Snapshot only on the UI thread. Opening settings must not trigger a sensor query.
+        internal float? CachedReading(string key) => _readings.GetValueOrDefault(key);
+        internal event Action? ReadingsUpdated;
         private bool _busy = false;
 
         private async void Tick()
@@ -226,6 +229,7 @@ namespace LiteMonitor
                 RefreshColumns(_hxColsHorizontal);
                 RefreshColumns(_hxColsTaskbar);
                 foreach (var item in HoverItems) RefreshMetric(item);
+                ReadingsUpdated?.Invoke();
                 HardwareHistoryLogger.RecordSnapshot(_cfg, ReadOnce);
                 CheckTemperatureAlert();
 

@@ -94,7 +94,7 @@ internal static class PanelArt
         using var font = new Font(numeric ? "Segoe UI" : "Microsoft YaHei UI", px,
             bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
         using var brush = new SolidBrush(color);
-        using var format = (StringFormat)StringFormat.GenericTypographic.Clone();
+        using var format = StringFormat.GenericTypographic;
         format.FormatFlags |= StringFormatFlags.NoWrap;
         format.Alignment = align;
         format.LineAlignment = StringAlignment.Center;

@@ -33,15 +33,18 @@ internal sealed class FirmwareFans : IDisposable
         device=devices.Cast<ManagementObject>().FirstOrDefault(d=>d["Active"] is true);
     }
 
+    // This provider returns a BOOLEAN success flag plus a separate UINT32 speed.
+    // Zero is valid only when the call actually succeeded.
+    internal static float? Decode(object? success,object? value) =>
+        success is true && value is uint rpm && rpm<=15_000 ? rpm : null;
+
     private float? Read(uint id)
     {
         if (device==null || !supported.Contains(id)) return null;
         using var input=device.GetMethodParameters("GetFeatureValue");
         input["IDs"]=id;
         using var result=device.InvokeMethod("GetFeatureValue",input,null);
-        if (result?["value"]==null) return null;
-        uint rpm=Convert.ToUInt32(result["value"]);
-        return rpm<=15000 ? rpm : null;
+        return Decode(result?["ReturnValue"],result?["value"]);
     }
 
     // Runs on the regular hardware worker. Never query WMI from the UI paint loop.
@@ -54,18 +57,32 @@ internal sealed class FirmwareFans : IDisposable
         try
         {
             if (!checkedDevice) Open();
-            if (device==null) return;
-            if (wantFirst) first=Read(FanOne);
-            if (wantSecond) second=Read(FanTwo);
+            ChannelOne=wantFirst && supported.Contains(FanOne);
+            ChannelTwo=wantSecond && supported.Contains(FanTwo);
+            if (device==null)
+            {
+                if (supported.Count>0) RetryLater();
+                return;
+            }
+            first=wantFirst ? Read(FanOne) : null;
+            second=wantSecond ? Read(FanTwo) : null;
         }
         catch (Exception e) when (e is ManagementException or System.Runtime.InteropServices.COMException
             or UnauthorizedAccessException or InvalidOperationException or ArgumentException or OverflowException)
         {
             first=second=null;
-            next=Environment.TickCount64+30_000;
+            if (e is not ManagementException { ErrorCode: ManagementStatus.InvalidClass or ManagementStatus.InvalidNamespace }
+                && e is not UnauthorizedAccessException) RetryLater();
         }
-        ChannelOne=first.HasValue;
-        ChannelTwo=second.HasValue;
+    }
+
+    private void RetryLater()
+    {
+        device?.Dispose();
+        device=null;
+        supported.Clear();
+        checkedDevice=false;
+        next=Environment.TickCount64+30_000;
     }
 
     internal float? Get(string key) => key switch { "CPU.Fan"=>first, "CASE.Fan"=>second, _=>null };

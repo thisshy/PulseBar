@@ -118,11 +118,12 @@ namespace LiteMonitor
                 .Where(s => s.Points.Count > 0)
                 .ToList();
 
+            _chart.BucketMinutes=bucketMinutes;
             _chart.Title = GetCategoryTitle();
             _chart.Threshold = _category == TrendCategory.Temperature ? _cfg.AlertTempThreshold : null;
             _chart.EmptyText = HasEnabledMetricInCurrentCategory()
                 ? T("暂无历史数据", "No history")
-                : T("当前分类没有开启的监控项", "No enabled metrics in this group");
+                : T("在设置的“任务栏”或“浮窗”中勾选此类指标后，开始记录", "Select a metric in Taskbar or Popup settings to start recording");
             _export.Enabled=_currentSeries.Count!=0;
             _chart.SetSeries(_currentSeries);
 
@@ -303,10 +304,7 @@ namespace LiteMonitor
 
         private bool HasEnabledMetricInCurrentCategory()
         {
-            var keys = new HashSet<string>(GetCurrentKeys(), StringComparer.OrdinalIgnoreCase);
-            return _cfg.MonitorItems.Any(item =>
-                keys.Contains(item.Key) &&
-                (item.VisibleInPanel || item.VisibleInTaskbar));
+            return GetCurrentKeys().Any(k=>_cfg.IsAnyEnabled(k));
         }
 
         private string GetCategoryTitle()

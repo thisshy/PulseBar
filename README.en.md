@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.4/PulseBar-v1.9.4-windows-x64.zip"><img src="docs/readme/download-en.png" height="38" alt="Download PulseBar v1.9.4 for Windows x64 (ZIP)"></a>
+  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.5/PulseBar-v1.9.5-windows-x64.zip"><img src="docs/readme/download-en.png" height="38" alt="Download PulseBar v1.9.5 for Windows x64 (ZIP)"></a>
   <a href="https://github.com/thisshy/PulseBar/releases"><img src="docs/readme/releases-en.png" height="38" alt="Releases"></a>
   <a href="README.md"><img src="docs/readme/language-en.png" height="38" alt="简体中文"></a>
 </p>
@@ -30,11 +30,25 @@ Want to know when your fans spin up? Keep CPU temperature and power in the taskb
   <img src="docs/readme/views-en.png" width="100%" alt="Taskbar settings with 32 selectable metrics on the left. A hover popup with sample uptime, clock speed, temperature, power and network readings on the right.">
 </p>
 
+- **Filter first** to select or clear just the matching metrics. <kbd>Esc</kbd> clears the search text first, then the category. Return to All with an empty search to work with all 32 items.
 - **Taskbar text size** in General lets you preview 80% to 150% in 5% steps. In the minimal layout, labels and readings share the same font size even when you rearrange them. Save applies the new size to this device without changing the popup. Select Reset and save to return to 100%.
 - **Popup groups** keep CPU readings together and GPU readings together, including VRAM. Reorder items within a group or drag between groups to swap entire blocks. Each group stays in one column.
-- **Order** lets you drag one tile onto another to swap them. Each column holds two readings. An odd item gets its own column. The default layout uses 288 pixels of width on a 40-pixel taskbar.
+- **Order** previews the two-row taskbar as you swap tiles. Each column holds two readings, with an odd last item in its own column. For more than eight items, select Preview to see them all. Press <kbd>Esc</kbd> to return. A new metric may show a dash until you save and the first sample arrives.
 - **Sensors** lets you select a GPU, disk, network adapter or fan source. If you have several drives or network connections, pick the one you want to follow.
 - **Monitor History** shows up to seven days of temperature, load, clock speed, power and frame rate. Open **Traffic History** from the same right-click menu for upload and download totals.
+
+<details>
+<summary><b>Preview the taskbar and filter by category</b></summary>
+
+The preview uses the current text size, memory units and latest readings. These screenshots show sample data.
+
+![Preview of paired taskbar readings](docs/readme/order-en.png)
+
+The GPU filter shows the overall selection count alongside the number of selected matches.
+
+![GPU filter and scoped selection controls](docs/readme/filter-en.png)
+
+</details>
 
 <details>
 <summary><b>All 32 metrics</b></summary>
@@ -66,6 +80,8 @@ Use the sun or moon in the top-right corner of Settings to preview a theme. **Sa
 <details>
 <summary><b>Explore the history chart</b></summary>
 
+History includes supported metrics enabled only in the popup. Missing samples leave a gap in the chart. Hovering in the gap shows no reading. The dashed temperature line marks the reference value.
+
 Hover for readings at a specific time. Click a legend entry to hide or show a series, or select a table row to highlight it. Choose one hour, 24 hours or seven days, then export to CSV. The screenshot uses sample data.
 
 ![Hardware trends, peaks and hover readings](docs/readme/history-en.png)
@@ -88,6 +104,8 @@ The popup marks estimated power with **≈**. The taskbar shows only the number 
 <details>
 <summary><b>What are Fan 1 and Fan 2?</b></summary>
 
+Open **Sensors → Fans & temps**. **0 RPM** is a reported zero. **No reading** means the source returned no usable value. **Off** means the metric is disabled.
+
 On supported Lenovo systems, PulseBar can read fan speeds from firmware when standard readings are missing. The numbers identify firmware channels. They do not tell you which side or chip a fan cools. See the [fan reader](src/System/HardwareServices/FirmwareFans.cs).
 
 </details>
@@ -103,7 +121,7 @@ Exit PulseBar from the tray menu before extracting a new release into the same f
 | `HardwareHistory.json` | Hardware history |
 | `TrafficHistory.json` | Network traffic history |
 
-When moving to another PC, check the network adapter, disk and fan selections again.
+If a file is unreadable, PulseBar tries its `.bak` copy and keeps it on the first save after recovery. When moving to another PC, check the network adapter, disk and fan selections again.
 
 </details>
 

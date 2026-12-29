@@ -13,12 +13,14 @@ public sealed partial class SettingsForm : Form
     private static Color Bar => Raised;
     private readonly Settings _live, _draft;
     private readonly UIController? _ui;
+    internal Func<string,float?>? ReadCached { get; init; }
     private readonly MainForm _main;
     private readonly bool _zh;
     private readonly List<Face> _cards = new();
     private readonly List<string> _slots;
     private int _tab, _hoverSlot=-1;
     private bool _orderChanged;
+    private bool _edited;
     private Point? _move;
     private float ScaleUi => ClientSize.Width/(float)W;
     private string T(string zh,string en) => _zh ? zh : en;
@@ -82,6 +84,7 @@ public sealed partial class SettingsForm : Form
     {
         _slide=new Motion(()=>{ foreach (var t in _tabs) t.Invalidate(); });
         _live = cfg; _draft = cfg.DeepClone(); _ui = ui; _main = mainForm;
+        if (ui!=null) ReadCached=ui.CachedReading;
         _zh = cfg.Language.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
         var current = cfg.MonitorItems.Where(i=>i.VisibleInTaskbar).OrderBy(i=>i.TaskbarSortIndex).Select(i=>i.Key).ToArray();
         _slots = current.Where(MetricCatalog.All.Contains).Distinct().ToList();
@@ -95,6 +98,7 @@ public sealed partial class SettingsForm : Form
         DoubleBuffered = true;
         _savedNotice.Tick+=(_,_)=>{ _savedNotice.Stop(); _save?.Invalidate(); };
         Fit(DeviceDpi,Screen.FromPoint(Cursor.Position).WorkingArea);
+        if (ui!=null) ui.ReadingsUpdated+=ReadingsUpdated;
         DpiChanged += (_,e) => Fit(e.DeviceDpiNew,Screen.FromRectangle(e.SuggestedRectangle).WorkingArea);
     }
 
@@ -118,6 +122,7 @@ public sealed partial class SettingsForm : Form
         if (_tab==tab) return;
         bool wasPicker=Picking;
         if (wasPicker) _searchState[_tab]=(_query,_filter);
+        _previewAll=false;
         _tab=tab;
         _fromTab=TabPosition;
         _toTab=Array.IndexOf(TabKeys,_tab);
@@ -150,6 +155,7 @@ public sealed partial class SettingsForm : Form
         {
             _hoverSlot=-1;
             _cards.Clear(); _filters.Clear(); _results.Clear();
+            _sensorRows.Clear(); _previewRows.Clear();
             _search=null; _clear=null; _copy=null; _nothing=null;
             int keep=frame ? 0 : _tabs.Count+2;
             while (Controls.Count>keep) Controls[^1].Dispose();
@@ -163,7 +169,7 @@ public sealed partial class SettingsForm : Form
                 bool saved=_savedNotice.Enabled;
                 var color=saved ? Mint : Ice;
                 Box(g,new(1,1,96,30),9,over ? Mix(color,Title,.12f) : color);
-                Label(g,saved ? T("已保存","Saved") : T("保存","Save"),0,16,98,14,Surface,true,Center);
+                Label(g,saved ? T("已保存","Saved") : _edited ? T("保存更改","Apply") : T("保存","Save"),0,16,98,14,Surface,true,Center);
                 Motion.Shine(g,new(1,1,96,30),9,_save!.Phase,Title);
             },SaveChanges);
         }
@@ -222,7 +228,7 @@ public sealed partial class SettingsForm : Form
         if (_tab==1)
         {
             Label(g,T("硬件来源","Sources"),25,97,295,19,Title,true);
-            Label(g,_sensorDetail ? T("风扇编号对应固件通道，具体位置取决于设备","Fan numbers follow firmware channels") :
+            Label(g,_sensorDetail ? T("0 RPM 表示已读到零转速。风扇编号对应固件通道。","0 RPM is a reported value. Numbers follow firmware channels.") :
                 T("自动选择会跟随当前设备，也可手动指定","Use automatic detection or select a device"),25,487,403,12,Muted);
         }
         if (_tab==2) Label(g,T("更改保存在当前设备","Settings apply to this device"),25,487,368,12,Muted);
@@ -236,9 +242,9 @@ public sealed partial class SettingsForm : Form
         if (_sensorDetail)
         {
             static IEnumerable<(string,string)> Fans()=>HardwareMonitor.ListAllFans().Select(s=>(s,s));
-            Source(158,"CPU.Fan",T("CPU 风扇","CPU fan"),()=>_draft.PreferredCpuFan,s=>_draft.PreferredCpuFan=s,Fans);
-            Source(230,"CPU.Pump",T("CPU 水泵","CPU pump"),()=>_draft.PreferredCpuPump,s=>_draft.PreferredCpuPump=s,Fans);
-            Source(302,"CASE.Fan",T("机箱风扇","Case fan"),()=>_draft.PreferredCaseFan,s=>_draft.PreferredCaseFan=s,Fans);
+            Source(158,"CPU.Fan",NameOf("CPU.Fan"),()=>_draft.PreferredCpuFan,s=>_draft.PreferredCpuFan=s,Fans);
+            Source(230,"CASE.Fan",NameOf("CASE.Fan"),()=>_draft.PreferredCaseFan,s=>_draft.PreferredCaseFan=s,Fans);
+            Source(302,"CPU.Pump",T("CPU 水泵","CPU pump"),()=>_draft.PreferredCpuPump,s=>_draft.PreferredCpuPump=s,Fans);
             Source(374,"MOBO.Temp",T("主板温度","Board temp"),()=>_draft.PreferredMoboTemp,s=>_draft.PreferredMoboTemp=s,
                 ()=>HardwareMonitor.ListAllMoboTemps().Select(s=>(s,s)));
             return;
@@ -389,6 +395,15 @@ public sealed partial class SettingsForm : Form
         cap.TabStop=false;
     }
 
+    private bool SourceChanged(string key) => key switch
+    {
+        "CPU.Fan" => _draft.PreferredCpuFan!=_live.PreferredCpuFan,
+        "CASE.Fan" => _draft.PreferredCaseFan!=_live.PreferredCaseFan,
+        "CPU.Pump" => _draft.PreferredCpuPump!=_live.PreferredCpuPump,
+        "MOBO.Temp" => _draft.PreferredMoboTemp!=_live.PreferredMoboTemp,
+        _ => false
+    };
+
     private void Source(int y,string icon,string name,Func<string> get,Action<string> set,
         Func<IEnumerable<(string label,string value)>> list)
     {
@@ -396,9 +411,30 @@ public sealed partial class SettingsForm : Form
         string automatic=T("自动选择","Automatic");
         string selected=string.IsNullOrEmpty(get()) ? automatic : get();
         face=Add(name,24,y-27,616,55,(g,over)=>{
-            Row(g,icon,name,"",over);
-            Box(g,new(190,8,413,38),8,over ? Surface : Raised,over ? Ice : Edge);
-            Label(g,face.Enabled ? selected : T("正在读取…","Reading…"),204,27,355,13,Title);
+            bool firmware=icon switch { "CPU.Fan"=>FirmwareFans.ChannelOne, "CASE.Fan"=>FirmwareFans.ChannelTwo, _=>false };
+            float? value=_sensorDetail ? ReadCached?.Invoke(icon) : null;
+            bool hasData=value.HasValue && float.IsFinite(value.Value);
+            string source=firmware ? T("固件通道","Firmware") : "";
+            string info=hasData ? (icon=="MOBO.Temp" ? $"{value:0.#} °C" : $"{value:0} RPM") :
+                !_live.IsAnyEnabled(icon) ? T("未启用","Off") : T("暂无读数","No reading");
+            if(firmware && value==0) source=T("固件已返回零转速","Zero reported");
+            if(_sensorDetail && SourceChanged(icon))
+            {
+                source="";
+                info=T("保存后读取","After saving");
+                hasData=false;
+            }
+            string caption=_sensorDetail ? NameOf(icon) : name;
+            Row(g,icon,caption,source,over);
+            if(_sensorDetail)
+            {
+                var color=hasData ? value==0?Ice:Mint : Muted;
+                Box(g,new(183,12,128,30),8,Mix(Sheet,color,.08f));
+                Label(g,info,184,27,126,14,color,hasData,Center,hasData);
+            }
+            int left=_sensorDetail?334:190;
+            Box(g,new(left,8,603-left,38),8,over ? Surface : Raised,over ? Ice : Edge);
+            Label(g,face.Enabled ? selected : T("正在读取…","Reading…"),left+14,27,545-left,13,Title);
             using var p=new Pen(Muted,1.5f);
             g.DrawLines(p,new Point[]{new(576,25),new(581,30),new(586,25)});
         },async ()=>{
@@ -423,6 +459,7 @@ public sealed partial class SettingsForm : Form
             }
             menu.Show(face,new Point(face.Width,face.Height),ToolStripDropDownDirection.BelowLeft);
         });
+        if (_sensorDetail) _sensorRows.Add(face);
     }
 
     internal void CommitDraft() => ApplyDraft(_live);
@@ -491,6 +528,7 @@ public sealed partial class SettingsForm : Form
         }
         CommitDraft();
         _orderChanged=false;
+        _edited=false;
         if (_ui!=null)
         {
             if (autoChange) AppActions.ApplyAutoStart(_live);
@@ -514,6 +552,7 @@ public sealed partial class SettingsForm : Form
             EndMirror();
             _slide.Dispose();
             _savedNotice.Dispose();
+            if (_ui!=null) _ui.ReadingsUpdated-=ReadingsUpdated;
             Motion.Effects=_live.InterfaceEffects;
             ApplyTheme(_live.LightAppearance);
         }
@@ -531,7 +570,9 @@ public sealed partial class SettingsForm : Form
         }
         if (ActiveControl is Face focused && MoveFocus(focused,keyData)) return true;
         if (Picking && keyData==(Keys.Control|Keys.F)) { _search?.Focus(); _search?.SelectAll(); return true; }
+        if (keyData==Keys.Escape && _previewAll) { _previewAll=false; Build(false); return true; }
         if (keyData==Keys.Escape && Picking && _query.Length>0) { _search?.Clear(); return true; }
+        if (keyData==Keys.Escape && Picking && _filter!=0) { _filter=0; RefreshResults(); return true; }
         if (keyData==Keys.Escape)
         {
             Close();

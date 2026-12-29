@@ -11,7 +11,18 @@ public sealed partial class SettingsForm
     private readonly List<string> _hover=new();
     private readonly List<string> _matches=new();
     private TextBox? _search;
-    private Face? _copy, _clear, _nothing;
+    private Face? _copy, _clear, _nothing, _selectGroup, _clearGroup;
+    private bool Scoped => _filter!=0 || !string.IsNullOrWhiteSpace(_query);
+    private string GroupAction(bool select) => select
+        ? (Scoped ? T("全选结果","Select shown") : T("全选","Select all"))
+        : (Scoped ? T("清空结果","Clear shown") : T("清空","Clear"));
+    private void ChangeGroup(bool select)
+    {
+        if (_matches.Count==0) return;
+        if (!Scoped) { SetSelection(select ? MetricCatalog.All : []); return; }
+        var keys=select ? SelectedItems.Union(_matches) : SelectedItems.Except(_matches);
+        SetSelection(keys);
+    }
     private int _filter;
     private string _query="";
     private bool _sensorDetail;
@@ -24,12 +35,15 @@ public sealed partial class SettingsForm
     private void DrawPicker(Graphics g)
     {
         string headline=EditingHover ? T("悬停浮窗","Hover details") : T("任务栏监控项","Taskbar metrics");
-        Label(g,headline,25,92,194,18,Title,true);
+        Label(g,headline,25,92,Scoped?140:194,Scoped&&!_zh?15:18,Title,true);
         int count=SelectedItems.Count;
         Color accent=EditingHover ? Mint : Ice;
-        Box(g,new(231,80,105,25),12,Color.FromArgb(22,accent));
-        Label(g,count==0 ? T("已关闭","Off") : T($"已选 {count} / {MetricCatalog.All.Length}",$"{count} / {MetricCatalog.All.Length} selected"),
-              231,92,105,12.4f,accent,false,Center);
+        int matched=Scoped ? _matches.Count(SelectedItems.Contains) : count;
+        string total=count==0 ? T("已关闭","Off") : T($"已选 {count} / {MetricCatalog.All.Length}",$"{count} / {MetricCatalog.All.Length} selected");
+        int left=Scoped?166:231, width=336-left;
+        string label=Scoped ? T($"总计 {count}    ·    结果 {matched} / {_matches.Count}",$"{count} total  ·  {matched}/{_matches.Count} shown") : total;
+        Box(g,new(left,80,width,25),12,Color.FromArgb(22,accent));
+        Label(g,label,left,92,width,12.4f,accent,false,Center);
         Box(g,new(356,76,282,33),9,Bar,_search?.Focused==true ? Ice : Edge);
         using var pen=new Pen(Muted,1.55f);
         g.DrawEllipse(pen,369,86,11,11);
@@ -93,11 +107,20 @@ public sealed partial class SettingsForm
             Label(g,T("点击此处清除筛选","Click to reset filters"),12,94,510,13,Ice,false,Center);
         },()=>_clear.PerformClick());
         _nothing.Visible=false;
-        ActionButton(T("恢复默认","Defaults"),15,471,93,false,()=>SetSelection(EditingHover ? MetricCatalog.DefaultHover : DialStrip.Keys));
-        _copy=Add(CopyName,110,471,101,32,(g,over)=>DrawAction(g,CopyName,101,false,over),()=>SetSelection(EditingHover ? _slots : _hover));
-        ActionButton(T("全选","Select all"),213,471,69,false,()=>SetSelection(MetricCatalog.All));
-        ActionButton(T("清空","Clear"),284,471,51,false,()=>SetSelection([]));
-        ActionButton(T("调整排列","Order"),338,471,90,false,()=>{ _orderHover=EditingHover; SwitchPage("Order"); });
+        ActionButton(T("恢复默认","Defaults"),15,471,87,false,()=>SetSelection(EditingHover ? MetricCatalog.DefaultHover : DialStrip.Keys));
+        _copy=Add(CopyName,105,471,94,32,(g,over)=>DrawAction(g,CopyName,94,false,over),()=>SetSelection(EditingHover ? _slots : _hover));
+        Face ForMatches(bool select,int x,int width) =>
+            Add(GroupAction(select),x,471,width,32,(g,over)=>{
+                var caption=GroupAction(select);
+                if(!Scoped){ DrawAction(g,caption,width,false,over);return; }
+                var tint=select?Ice:Coral;
+                bool active=_matches.Count>0;
+                Box(g,new(1,1,width-2,30),8,active?Mix(Surface,tint,over ? .19f : .08f):Surface);
+                Label(g,caption,0,16,width,_zh?12.8f:11.6f,active?tint:Muted,false,Center);
+            },()=>ChangeGroup(select));
+        _selectGroup=ForMatches(true,203,83);
+        _clearGroup=ForMatches(false,289,79);
+        ActionButton(T("调整排列","Order"),369,471,76,false,()=>{ _orderHover=EditingHover; SwitchPage("Order"); });
         RestorePicker();
     }
 
@@ -184,6 +207,11 @@ public sealed partial class SettingsForm
             }
             _nothing!.Visible=_matches.Count==0;
             if (_matches.Count==0) Controls.SetChildIndex(_nothing,_tabs.Count+2);
+            _selectGroup!.AccessibleName=GroupAction(true);
+            _clearGroup!.AccessibleName=GroupAction(false);
+            _selectGroup.Enabled=_clearGroup.Enabled=_matches.Count>0;
+            _selectGroup.Invalidate();
+            _clearGroup.Invalidate();
             _clear!.Enabled=_query.Length>0 || _filter!=0;
             _clear.Invalidate();
             for(int i=0;i<_filters.Count;i++)
@@ -199,6 +227,7 @@ public sealed partial class SettingsForm
     private void SetSelection(IEnumerable<string> keys)
     {
         var next=keys.ToList();
+        if (SelectedItems.SequenceEqual(next) && (!EditingHover || _draft.TaskbarHoverShowAll==(next.Count>0))) return;
         SelectedItems.Clear();
         SelectedItems.AddRange(next);
         ChangedSelection();
@@ -231,5 +260,6 @@ public sealed partial class SettingsForm
             cell.Invalidate();
         }
         Invalidate(HeaderBounds);
+
     }
 }

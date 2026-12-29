@@ -139,5 +139,6 @@ internal static class PersistenceCheck
         HardwareHistoryLogger.Load();
         if (HardwareHistoryLogger.GetPoints(DateTime.MinValue).Count!=count) throw new Exception("Backup fallback");
         Console.WriteLine("PASS: backup recovery");
+        ReleaseChecks.Run(count);
     }
 }

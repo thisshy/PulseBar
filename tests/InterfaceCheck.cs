@@ -11,6 +11,15 @@ internal static class InterfaceCheck
     {
         Directory.CreateDirectory(folder);
         var cfg=Settings.Load().DeepClone();
+        Settings.DetectedRamTotalGB=32;
+        Settings.DetectedGpuVramTotalGB=8;
+        static float? Example(string key) => key switch
+        {
+            "CPU.Temp"=>54.3f, "CPU.Power"=>18.1f, "CPU.Load"=>22.1f, "CPU.Clock"=>2900,
+            "GPU.Load"=>12.4f, "GPU.Power"=>9.2f, "GPU.Temp"=>46, "GPU.VRAM"=>32,
+            "MEM.Load"=>58.44f, "DISK.Temp"=>33, "NET.Up"=>21.8f*1024, "NET.Down"=>4.84f*1048576,
+            "CPU.Fan"=>0, "CASE.Fan"=>2240, _=>null
+        };
         var random=new Random(42);
         static void Expect(bool ok,string detail){if(!ok)throw new InvalidOperationException(detail);}
         static void Press(Control parent,string name)
@@ -37,6 +46,7 @@ internal static class InterfaceCheck
         var history=(HardwareHistoryData)typeof(HardwareHistoryLogger).GetProperty("Data",BindingFlags.NonPublic|BindingFlags.Static)!.GetValue(null)!;
         for(int i=0;i<60;i++)
         {
+            if (i is >=12 and <25) continue; // suspend / resume
             var sample=new HardwareHistoryPoint{Time=now.AddMinutes(i-59),Values=new MinuteValues(3)};
             int j=0;
             foreach(var key in new[]{"CPU.Temp","GPU.Temp","DISK.Temp"})
@@ -56,7 +66,7 @@ internal static class InterfaceCheck
             cfg.Language=lang;
             LanguageManager.Load(lang);
             bool zh=lang=="zh";
-            using var settings=new SettingsForm(cfg,null,null!);
+            using var settings=new SettingsForm(cfg,null,null!){ ReadCached=Example };
             Handles(settings);
             settings.Fit(144,new Rectangle(0,0,2560,1440));
             var field=settings.Controls.OfType<TextBox>().Single();
@@ -73,9 +83,25 @@ internal static class InterfaceCheck
                 Expect(PanelArt.Light==(theme=="light"),"Theme preview");
                 settings.SwitchPage("Taskbar");
                 Snap(settings,path+"settings");
+                Press(settings,"GPU");
+                Snap(settings,path+"filter");
+                Press(settings,zh?"全部":"All");
                 settings.SwitchPage("Hover");
                 Snap(settings,path+"picker");
                 settings.SwitchPage("Order"); Snap(settings,path+"order");
+                var allConfig=cfg.DeepClone();
+                allConfig.LightAppearance=PanelArt.Light;
+                using (var full=new SettingsForm(allConfig,null,null!){ ReadCached=Example })
+                {
+                    Handles(full);
+                    full.Fit(144,new Rectangle(0,0,2560,1440));
+                    Press(full,zh?"全选":"Select all");
+                    full.SwitchPage("Order");
+                    Snap(full,path+"all");
+                    Press(full,zh?"预览":"Preview");
+                    Snap(full,path+"preview");
+                }
+                Expect(PanelArt.Light==(theme=="light"),"Theme after preview");
                 settings.SwitchPage("Sensors"); Snap(settings,path+"sensors");
                 Press(settings,zh?"风扇与温度":"Fans & temps"); Snap(settings,path+"fans");
                 Press(settings,zh?"主要设备":"Devices");

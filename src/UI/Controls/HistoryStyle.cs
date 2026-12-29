@@ -71,7 +71,8 @@ internal sealed class HistoryGrid : DataGridView
         SelectionMode=DataGridViewSelectionMode.FullRowSelect;
         DefaultCellStyle.Alignment=DataGridViewContentAlignment.MiddleRight;
         DefaultCellStyle.Padding=new Padding(padding,0,padding,0);
-        ColumnHeadersDefaultCellStyle.Alignment=DataGridViewContentAlignment.MiddleCenter;
+        ColumnHeadersDefaultCellStyle.Alignment=DataGridViewContentAlignment.MiddleRight;
+        ColumnHeadersDefaultCellStyle.Padding=new Padding(padding,0,padding,0);
         Palette();
     }
 
@@ -86,11 +87,35 @@ internal sealed class HistoryGrid : DataGridView
         ColumnHeadersDefaultCellStyle.BackColor=ColumnHeadersDefaultCellStyle.SelectionBackColor=Raised;
         ColumnHeadersDefaultCellStyle.ForeColor=ColumnHeadersDefaultCellStyle.SelectionForeColor=Muted;
     }
+    protected override void OnCellPainting(DataGridViewCellPaintingEventArgs e)
+    {
+        if (e.RowIndex!=-1 || e.ColumnIndex<0 || e.Graphics==null || e.CellStyle==null ||
+            e.CellStyle.Alignment!=DataGridViewContentAlignment.MiddleRight)
+        {
+            base.OnCellPainting(e);
+            return;
+        }
+        // The stock header reserves sort-glyph space to the right of every label.
+        // Put the glyph before the text and use the same right inset as the numeric cells.
+        e.Paint(e.CellBounds,DataGridViewPaintParts.All & ~DataGridViewPaintParts.ContentForeground);
+        var rect=e.CellBounds;
+        int right=e.CellStyle.Padding.Right+3;
+        rect.Inflate(-right,0);
+        var title=Convert.ToString(e.FormattedValue);
+        var sort=Columns[e.ColumnIndex].HeaderCell.SortGlyphDirection;
+        if (sort!=SortOrder.None) title=(sort==SortOrder.Ascending ? "↑  " : "↓  ")+title;
+        TextRenderer.DrawText(e.Graphics,title,e.CellStyle.Font??Font,rect,Muted,TextFormatFlags.Right|
+            TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|
+            TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
+        e.Handled=true;
+    }
+
     internal void Column(string id,string label,float fill,bool left=false,bool sortable=true)
     {
         var col=new DataGridViewTextBoxColumn {Name=id,HeaderText=label,FillWeight=fill,
             SortMode=sortable?DataGridViewColumnSortMode.Automatic:DataGridViewColumnSortMode.NotSortable};
-        if(left) col.DefaultCellStyle.Alignment=DataGridViewContentAlignment.MiddleLeft;
+        if(left) col.HeaderCell.Style.Alignment=col.DefaultCellStyle.Alignment=DataGridViewContentAlignment.MiddleLeft;
+        if(id=="Chart") col.HeaderCell.Style.Alignment=DataGridViewContentAlignment.MiddleCenter;
         Columns.Add(col);
     }
 }

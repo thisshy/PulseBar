@@ -79,7 +79,9 @@ internal static class MetricCatalog
         "DATA.DayUp" => zh ? "今↑" : "D↑",
         "DATA.DayDown" => zh ? "今↓" : "D↓",
         "FPS" => zh ? "帧率" : "Rate",
-        _ when key.StartsWith("BAT.") => zh ? "电池" : "Bat",
+        _ when key.StartsWith("CPU.",StringComparison.Ordinal) => "CPU",
+        _ when key.StartsWith("GPU.",StringComparison.Ordinal) => "GPU",
+        _ when key.StartsWith("BAT.",StringComparison.Ordinal) => zh ? "电池" : "Bat",
         _ => key.Split('.')[0]
     };
 

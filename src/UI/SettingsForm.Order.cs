@@ -11,12 +11,16 @@ public sealed partial class SettingsForm
     private List<string> Ordered => _orderHover ? _hover : _slots;
     private void DrawOrder(Graphics g)
     {
-        Label(g,T("拖动调整位置","Drag to reorder"),25,97,197,18,Title,true);
-        Label(g,T($"已选 {Ordered.Count} 项",$"{Ordered.Count} selected"),224,97,130,13,Muted);
+        Label(g,_previewAll ? T("查看排列","Review order") : T("拖动调整位置","Drag to reorder"),25,97,197,18,Title,true);
+        Label(g,T($"已选 {Ordered.Count} 项",$"{Ordered.Count} selected"),208,97,74,_zh ? 13 : 11,Muted);
         if (Ordered.Count==0)
         {
             Symbol(g,"dial",332,257,Ice);
             Label(g,T("先在对应页面勾选监控项","Choose metrics on the relevant tab first"),24,291,616,15,Muted,false,Center);
+        }
+        else if (PreviewVisible)
+        {
+            DrawStripPreview(g);
         }
         else if (Ordered.Count<=8)
         {
@@ -27,7 +31,9 @@ public sealed partial class SettingsForm
                 T("上、下两项共用一列。把卡片拖到目标位置即可交换。","Drag a tile onto another to swap positions. Each pair shares a column.");
             Label(g,caption,77,378,542,13,Muted);
         }
-        string tip=T("选中卡片后按 Alt + 方向键交换","Use Alt + arrow keys to swap tiles");
+        string tip=_previewAll
+            ? T("预览每行最多四列，按 Esc 返回排列","Preview wraps every four columns. Esc to return.")
+            : T("选中卡片后按 Alt + 方向键交换","Use Alt + arrow keys to swap tiles");
         if (_orderHover) tip=T("CPU、GPU 各自成组，组内可换位，跨组整体移动","CPU and GPU stay grouped. Drag within or swap groups.");
         if (_drag>=0 && _hoverSlot>=0 && _hoverSlot!=_drag)
         {
@@ -43,7 +49,17 @@ public sealed partial class SettingsForm
     {
         _drag=-1;
         ActionButton(T("任务栏顺序","Taskbar order"),373,80,119,!_orderHover,()=>{ if (_orderHover){_orderHover=false;Build(false);} });
-        ActionButton(T("浮窗顺序","Popup order"),507,80,126,_orderHover,()=>{ if (!_orderHover){_orderHover=true;Build(false);} });
+        ActionButton(T("浮窗顺序","Popup order"),507,80,126,_orderHover,()=>{ if (!_orderHover){_previewAll=false;_orderHover=true;Build(false);} });
+        if (CanPreview && Ordered.Count>8)
+        {
+            string caption=_previewAll ? T("返回排列","Back") : T("预览","Preview");
+            ActionButton(caption,282,80,82,_previewAll,()=>{
+                _previewAll=!_previewAll;
+                Build(false);
+            });
+        }
+        if (PreviewVisible) BuildPreview();
+        if (_previewAll) return;
         bool dense=Ordered.Count>16;
         int h=dense ? 36 : 69;
         for(int i=0;i<Ordered.Count;i++)
@@ -100,6 +116,11 @@ public sealed partial class SettingsForm
             _orderChanged=true;
         }
         MarkChanged();
+        if (PreviewVisible)
+        {
+            BuildPreview();
+            InvalidatePreview();
+        }
         for(int i=0;i<list.Count;i++)
         {
             if (before[i]==list[i]) continue;

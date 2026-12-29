@@ -9,8 +9,8 @@ public sealed partial class SettingsForm
 
     private void MarkChanged()
     {
-        if (!_savedNotice.Enabled) return;
-        _savedNotice.Stop();
+        _edited=true;
+        if (_savedNotice.Enabled) _savedNotice.Stop();
         _save?.Invalidate();
     }
 

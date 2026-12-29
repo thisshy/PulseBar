@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.4/PulseBar-v1.9.4-windows-x64.zip"><img src="docs/readme/download-zh.png" height="38" alt="下载 PulseBar v1.9.4 · Windows x64 压缩包"></a>
+  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.5/PulseBar-v1.9.5-windows-x64.zip"><img src="docs/readme/download-zh.png" height="38" alt="下载 PulseBar v1.9.5 · Windows x64 压缩包"></a>
   <a href="https://github.com/thisshy/PulseBar/releases"><img src="docs/readme/releases-zh.png" height="38" alt="版本记录"></a>
   <a href="README.en.md"><img src="docs/readme/language-zh.png" height="38" alt="English"></a>
 </p>
@@ -30,11 +30,25 @@
   <img src="docs/readme/views-zh.png" width="100%" alt="左侧是可按类别筛选的 32 项监控设置，右侧是悬停浮窗，显示开机时长、频率、温度、功耗和网速等示例读数。">
 </p>
 
+- **批量选择**　按类别或关键词筛选后，「全选结果」和「清空结果」只作用于当前结果。按 <kbd>Esc</kbd> 先清搜索词，再清分类。恢复到「全部」后就能操作全部 32 项。
 - **任务栏字号**　在「常规」中点 − 或 +，预览 80% 到 150% 的字号，每次调整 5%。极简双行布局里的标签和主数值使用同一字号，交换位置后大小不变。保存后在本机生效，浮窗大小独立设置。点「还原」再保存即可恢复 100%。
 - **浮窗分组**　CPU 和 GPU 各自成组，显存占用跟随 GPU。组内可调整顺序，跨组拖动会交换整组位置。双栏浮窗会把每组读数放在同一列。
-- **调整布局**　在「排列」里拖动卡片交换位置。任务栏每列两项，选奇数项时最后一项独占一列。默认八项在 40 像素高的任务栏中占 288 像素宽。
+- **排列预览**　极简双行模式下，拖动卡片即可预览新的排列。每列两项，奇数项时最后一项独占一列。超过八项可点「预览」查看全部，按 <kbd>Esc</kbd> 返回排列。新选的指标在保存并读到数据前可能显示横线。
 - **选对设备**　在「传感器」里指定显卡、磁盘、网卡和风扇来源。多块硬盘或多个网络连接时，可以只看关心的那一个。
 - **回看变化**　右键打开「监控历史」，查看最近七天的温度、负载、频率、功耗和帧率趋势。上传下载总量在「历史流量统计」里。
+
+<details>
+<summary><b>查看任务栏预览和筛选示例</b></summary>
+
+下图使用示例数据。排列页会沿用当前的字号和内存单位，预览跟随最近一次采样刷新。
+
+![任务栏每列两项的排列预览](docs/readme/order-zh.png)
+
+切到 GPU 分类，可以同时看到已选总数和当前结果中的已选数。
+
+![按 GPU 筛选监控项](docs/readme/filter-zh.png)
+
+</details>
 
 <details>
 <summary><b>查看全部 32 项指标</b></summary>
@@ -66,6 +80,8 @@
 <details>
 <summary><b>查看监控历史和图表交互</b></summary>
 
+只在浮窗里启用的指标，只要属于历史支持的类别，也会开始记录。没有采样的时段会留出空白，鼠标移入时不会借用相邻时间的读数。温度图的虚线标出参考温度。
+
 移动鼠标查看对应时间的读数，点击图例可隐藏或恢复一条曲线。选择下方表格中的指标可高亮曲线，切换到 1 小时、24 小时或 7 天后可导出 CSV。下图使用示例数据。
 
 ![PulseBar 监控历史、峰值和悬停读数](docs/readme/history-zh.png)
@@ -88,6 +104,8 @@
 <details>
 <summary><b>系统风扇 1 和 2 分别对应哪里？</b></summary>
 
+打开「传感器 → 风扇与温度」查看状态。**0 RPM** 表示传感器返回了零值，「暂无读数」表示当前没拿到有效数值，「未启用」表示该项没有参与监测。
+
 在部分联想设备上，常规风扇读数缺失时，PulseBar 会读取固件提供的转速。编号代表固件通道，不能据此判定左右位置或对应的芯片。详见[风扇读取实现](src/System/HardwareServices/FirmwareFans.cs)。
 
 </details>
@@ -103,7 +121,7 @@
 | `HardwareHistory.json` | 硬件读数历史 |
 | `TrafficHistory.json` | 网络流量记录 |
 
-换机后请重新核对网卡、磁盘和风扇来源。
+主文件损坏时，PulseBar 会尝试加载同名的 `.bak` 备份，恢复后第一次保存会保留这份备份。换机后请重新核对网卡、磁盘和风扇来源。
 
 </details>
 

@@ -47,7 +47,7 @@ internal static class DialStrip
         return width;
     }
 
-    internal static void Paint(Graphics g, List<Column> cols, Size size, float fontScale=1f)
+    internal static void Paint(Graphics g, List<Column> cols, Size size, float fontScale=1f, int? memoryMode=null)
     {
         if (size.Width < 1 || size.Height < 1 || cols.Count==0) return;
         var saved = g.Save();
@@ -69,22 +69,23 @@ internal static class DialStrip
             // keeping the background fixed and using the outer margins for larger text.
             var rows = new Rows(fontScale);
             g.ScaleTransform(1, fontScale);
+            using var paint=new Painter(g,memoryMode);
             for (int i = 0; i < cols.Count; i++)
             {
                 var col = cols[i];
                 int x = i*ColumnWidth;
                 var top = col.Top!;
                 if (col.Bottom is not { } bottom)
-                    Reading(g, top, x, rows.Center);
+                    paint.Reading(top, x, rows.Center);
                 else if (top.Key == "NET.Up" && bottom.Key == "NET.Down")
-                    Network(g, col, x, rows);
+                    paint.Network(col, x, rows);
                 else
                 {
                     bool shared = (top.Key, bottom.Key) is ("CPU.Temp", "CPU.Power")
                         or ("GPU.Temp" or "GPU.Load", "GPU.Power");
-                    if (shared) Label(g, top, x, rows.Center);
-                    Reading(g, top, x, rows.Top, !shared);
-                    Reading(g, bottom, x, rows.Bottom, !shared);
+                    if (shared) paint.Label(top, x, rows.Center);
+                    paint.Reading(top, x, rows.Top, !shared);
+                    paint.Reading(bottom, x, rows.Bottom, !shared);
                 }
             }
         }
@@ -104,71 +105,99 @@ internal static class DialStrip
         StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round
     };
 
-    private static void Text(Graphics g, string text, float x, float y, float w, float px,
-        Color color, StringAlignment align, string family = "Segoe UI Semibold")
+    // Keep drawing resources local to one frame, even across changes of language or DPI.
+    private sealed class Painter(Graphics g,int? memoryMode) : IDisposable
     {
-        using var font = new Font(family, px, GraphicsUnit.Pixel);
-        using var brush = new SolidBrush(color);
-        using var fmt = (StringFormat)StringFormat.GenericTypographic.Clone();
-        fmt.Alignment = align;
-        fmt.LineAlignment = StringAlignment.Center;
-        fmt.FormatFlags |= StringFormatFlags.NoWrap;
-        float width = g.MeasureString(text, font, int.MaxValue, fmt).Width;
-        var state = g.Save();
-        g.TranslateTransform(x, y);
-        if (width > w) g.ScaleTransform(w/width, 1);
-        g.DrawString(text, font, brush, new RectangleF(0, -18, Math.Max(width,w), 36), fmt);
-        g.Restore(state);
-    }
-
-    private static void Readout(Graphics g, MetricItem m, float left, float anchor, float y, float unitWidth)
-    {
-        float sample=m.Value ?? float.NaN;
-        bool hasData = float.IsFinite(sample);
-        var value = hasData ? MetricUtils.GetValueStr(m.Key, sample, showEstimate: false) : "—";
-        Text(g, value, left, y, anchor-left, TextSize, White, StringAlignment.Far);
-        if (!hasData) return;
-        var unit = MetricUtils.GetUnitStr(m.Key, sample, MetricUtils.UnitContext.Panel);
-        unit = MetricUtils.GetDisplayUnit(m.Key, unit, m.BoundConfig?.UnitTaskbar);
-        if (unit.Length > 0)
-            Text(g, unit.TrimStart(), anchor+3, y+2, unitWidth, UnitSize, Unit, StringAlignment.Near);
-    }
-
-    private static bool Chinese => LanguageManager.CurrentLang.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
-
-    private static void Label(Graphics g, MetricItem item, int x, float y)
-    {
-        string label = MetricCatalog.Compact(item.Key, Chinese);
-        string face = label.Length > 0 && label[0] > 127 ? "Microsoft YaHei UI" : "Segoe UI Semibold";
-        Text(g, label, x+4, y, 50, TextSize, Art.Accent(item.Key), StringAlignment.Center, face);
-    }
-
-    private static void Reading(Graphics g, MetricItem item, int x, float y, bool showLabel = true)
-    {
-        if (item.Key.StartsWith("DASH."))
+        private Font? _numbers,_units,_labels,_dashboard;
+        // Each label starts at the same device transform. Reuse it without accumulating rounding errors.
+        private readonly Matrix origin = g.Transform;
+        private readonly SolidBrush brush = new(Color.Black);
+        private readonly StringFormat fmt = CreateFormat();
+        private static StringFormat CreateFormat()
         {
-            string text=string.IsNullOrWhiteSpace(item.TextValue) ? "—" : item.TextValue;
-            if (item.Key=="DASH.Time" && text.Contains(' ')) text=text[(text.LastIndexOf(' ')+1)..];
-            Text(g,text,x+5,y,ColumnWidth-10,19,Art.Accent(item.Key),StringAlignment.Center,Chinese ? "Microsoft YaHei UI" : "Segoe UI");
-            return;
+            var value=StringFormat.GenericTypographic;
+            value.LineAlignment=StringAlignment.Center;
+            value.FormatFlags|=StringFormatFlags.NoWrap;
+            return value;
         }
-        if (showLabel) Label(g, item, x, y);
-        bool wide = MetricUtils.GetType(item.Key) is MetricType.DataSpeed or MetricType.RPM or MetricType.FPS;
-        Readout(g, item, x+58, x+(wide ? 104 : 110), y, wide ? 34 : 28);
-    }
-
-    private static void Network(Graphics g, Column col, int x, Rows rows)
-    {
-        using var pen=Stroke(Amber,2);
-        for(int k=0;k<2;k++)
+        public void Dispose()
         {
-            float y = k == 0 ? rows.Top : rows.Bottom;
-            int direction = k == 0 ? -1 : 1;
-            float cx = x + 17, tip = y + direction * 8;
-            g.DrawLine(pen,cx,y-direction*8,cx,tip);
-            g.DrawLine(pen,cx-6,tip-direction*6,cx,tip);
-            g.DrawLine(pen,cx+6,tip-direction*6,cx,tip);
-            Readout(g,k==0?col.Top!:col.Bottom!,x+28,x+94,y,45);
+            _numbers?.Dispose();
+            _units?.Dispose();
+            _labels?.Dispose();
+            _dashboard?.Dispose();
+            origin.Dispose();
+            brush.Dispose();
+            fmt.Dispose();
+        }
+        private void Text(string text, float x, float y, float w, float px,
+            Color color, StringAlignment align, string family = "Segoe UI Semibold")
+        {
+            var font=px switch
+            {
+                UnitSize => _units ??= new Font(family,px,GraphicsUnit.Pixel),
+                19 => _dashboard ??= new Font(family,px,GraphicsUnit.Pixel),
+                _ when family=="Microsoft YaHei UI" => _labels ??= new Font(family,px,GraphicsUnit.Pixel),
+                _ => _numbers ??= new Font(family,px,GraphicsUnit.Pixel)
+            };
+            brush.Color=color;
+            fmt.Alignment = align;
+            float width = g.MeasureString(text, font, int.MaxValue, fmt).Width;
+            g.TranslateTransform(x, y);
+            if (width > w) g.ScaleTransform(w/width, 1);
+            g.DrawString(text, font, brush, new RectangleF(0, -18, Math.Max(width,w), 36), fmt);
+            g.Transform=origin;
+        }
+
+        private void Readout(MetricItem m, float left, float anchor, float y, float unitWidth)
+        {
+            float sample=m.Value ?? float.NaN;
+            bool hasData = float.IsFinite(sample);
+            var value = hasData ? MetricUtils.GetValueStr(m.Key, sample, showEstimate: false, memoryMode: memoryMode) : "—";
+            Text(value, left, y, anchor-left, TextSize, White, StringAlignment.Far);
+            if (!hasData) return;
+            var unit = MetricUtils.GetUnitStr(m.Key, sample, MetricUtils.UnitContext.Panel,memoryMode);
+            unit = MetricUtils.GetDisplayUnit(m.Key, unit, m.BoundConfig?.UnitTaskbar);
+            if (unit.Length > 0)
+                Text(unit.TrimStart(), anchor+3, y+2, unitWidth, UnitSize, Unit, StringAlignment.Near);
+        }
+
+        private static bool Chinese => LanguageManager.CurrentLang.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
+
+        internal void Label(MetricItem item, int x, float y)
+        {
+            string label = MetricCatalog.Compact(item.Key, Chinese);
+            string face = label.Length > 0 && label[0] > 127 ? "Microsoft YaHei UI" : "Segoe UI Semibold";
+            Text(label, x+4, y, 50, TextSize, Art.Accent(item.Key), StringAlignment.Center, face);
+        }
+
+        internal void Reading(MetricItem item, int x, float y, bool showLabel = true)
+        {
+            if (item.Key.StartsWith("DASH."))
+            {
+                string text=string.IsNullOrWhiteSpace(item.TextValue) ? "—" : item.TextValue;
+                if (item.Key=="DASH.Time" && text.Contains(' ')) text=text[(text.LastIndexOf(' ')+1)..];
+                Text(text,x+5,y,ColumnWidth-10,19,Art.Accent(item.Key),StringAlignment.Center,Chinese ? "Microsoft YaHei UI" : "Segoe UI");
+                return;
+            }
+            if (showLabel) Label(item, x, y);
+            bool wide = MetricUtils.GetType(item.Key) is MetricType.DataSpeed or MetricType.RPM or MetricType.FPS;
+            Readout(item, x+58, x+(wide ? 104 : 110), y, wide ? 34 : 28);
+        }
+
+        internal void Network(Column col, int x, Rows rows)
+        {
+            using var pen=Stroke(Amber,2);
+            for(int k=0;k<2;k++)
+            {
+                float y = k == 0 ? rows.Top : rows.Bottom;
+                int direction = k == 0 ? -1 : 1;
+                float cx = x + 17, tip = y + direction * 8;
+                g.DrawLine(pen,cx,y-direction*8,cx,tip);
+                g.DrawLine(pen,cx-6,tip-direction*6,cx,tip);
+                g.DrawLine(pen,cx+6,tip-direction*6,cx,tip);
+                Readout(k==0?col.Top!:col.Bottom!,x+28,x+94,y,45);
+            }
         }
     }
 }

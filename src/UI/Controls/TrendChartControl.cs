@@ -45,7 +45,10 @@ namespace LiteMonitor
         private readonly HashSet<string> _hiddenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly List<LegendHit> _legendHits = new List<LegendHit>();
 
+        internal int BucketMinutes { get; set; }
         private DateTime? _hoverTime;
+        private bool Break(DateTime before,DateTime after) =>
+            BucketMinutes>0 && (after-before).TotalMinutes>1.5*BucketMinutes;
         private string? _highlightKey;
         private int _legendRows = 1;
 
@@ -159,7 +162,8 @@ namespace LiteMonitor
                     idx=Math.Min(~idx,_times.Length-1);
                     if(idx>0 && wanted-_times[idx-1] < _times[idx]-wanted) idx--;
                 }
-                time=_times[idx];
+                if (BucketMinutes<=0 || Math.Abs((wanted-_times[idx]).TotalMinutes)<=.5*BucketMinutes)
+                    time=_times[idx];
             }
             if(time==_hoverTime) return;
             _hoverTime=time;
@@ -195,6 +199,7 @@ namespace LiteMonitor
                     _start=_times[0];_end=_times[^1];
                     if(_start==_end) _end=_start.AddMinutes(1);
                     DrawGrid(canvas,_plot,_range.Min,_range.Max,_start,_end);
+                    DrawGaps(canvas,_plot);
                     DrawThreshold(canvas,_plot,_range.Min,_range.Max);
                     DrawLines(canvas,_plot,_range.Min,_range.Max,_start,_end);
                 }
@@ -307,7 +312,7 @@ namespace LiteMonitor
                 g.DrawString(text, Font, textBrush, plot.Left - size.Width - S(6), y - size.Height / 2);
             }
 
-            int xSteps = plot.Width < S(360) ? 2 : 4;
+            int xSteps = Math.Clamp((int)(maxTime-minTime).TotalMinutes,1,plot.Width < S(360) ? 2 : 4);
             for (int i = 0; i <= xSteps; i++)
             {
                 float x = plot.Left + plot.Width * i / (float)xSteps;
@@ -320,13 +325,52 @@ namespace LiteMonitor
             }
         }
 
+        private bool Chinese => LiteMonitor.src.Core.LanguageManager.CurrentLang.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
+        private void DrawGaps(Graphics g,Rectangle plot)
+        {
+            if(BucketMinutes<=0 || _times.Length<2) return;
+            using var shade=new SolidBrush(Color.FromArgb(12,Muted));
+            using var label=new SolidBrush(Muted);
+            using var dash=new Pen(Color.FromArgb(115,Muted),1){DashStyle=DashStyle.Dash};
+            for(int i=1;i<_times.Length;i++)
+            {
+                var before=_times[i-1];var after=_times[i];
+                if(!Break(before,after)) continue;
+                float l=TimeToX(before.AddMinutes(.5*BucketMinutes),plot,_start,_end);
+                float r=TimeToX(after.AddMinutes(-.5*BucketMinutes),plot,_start,_end);
+                if(r-l<S(2)) continue;
+                g.FillRectangle(shade,l,plot.Top,r-l,plot.Height);
+                if(r-l<S(38)) continue;
+                g.DrawLine(dash,l,plot.Top,l,plot.Bottom);
+                g.DrawLine(dash,r,plot.Top,r,plot.Bottom);
+                int mins=(int)Math.Round((after-before).TotalMinutes)-BucketMinutes;
+                string unit=mins%60==0 ? (Chinese?$"{mins/60} 小时":$"{mins/60} h"):(Chinese?$"{mins} 分钟":$"{mins} min");
+                string msg=Chinese?$"{unit}无记录":$"No data · {unit}";
+                var extent=g.MeasureString(msg,Font);
+                if(r-l>extent.Width+S(24))
+                {
+                    float x=(l+r-extent.Width)/2, y=plot.Top+(plot.Height-extent.Height)/2f;
+                    Box(g,new(x-S(9),y-S(4),extent.Width+S(18),extent.Height+S(8)),S(7),Surface);
+                    g.DrawString(msg,Font,label,x,y);
+                }
+            }
+        }
+
         private void DrawThreshold(Graphics g, Rectangle plot, float minValue, float maxValue)
         {
             if (!Threshold.HasValue || Threshold.Value < minValue || Threshold.Value > maxValue) return;
 
             float y = ValueToY(Threshold.Value, plot, minValue, maxValue);
             using var pen = new Pen(Color.FromArgb(170, Coral), Math.Max(1f, SF(1))) { DashStyle = DashStyle.Dash };
-            g.DrawLine(pen, plot.Left, y, plot.Right, y);
+            string reference=(Chinese?"参考 ":"Ref. ")+FormatAxisValue(Threshold.Value)+"°C";
+            float width=g.MeasureString(reference,Font).Width;
+            if (width+S(65)<plot.Width && y>plot.Top+S(9))
+            {
+                using var brush=new SolidBrush(Coral);
+                g.DrawString(reference,Font,brush,plot.Right-width,y-Font.GetHeight(g)/2f);
+                g.DrawLine(pen,plot.Left,y,plot.Right-width-S(8),y);
+            }
+            else g.DrawLine(pen, plot.Left, y, plot.Right, y);
         }
 
         private void DrawLines(Graphics g, Rectangle plot, float minValue, float maxValue, DateTime minTime, DateTime maxTime)
@@ -340,38 +384,40 @@ namespace LiteMonitor
             {
                 if (s.Points.Count == 0) continue;
 
-                var points = s.Points
-                    .OrderBy(p => p.Time)
-                    .Select(p => new PointF(TimeToX(p.Time, plot, minTime, maxTime), ValueToY(p.Avg, plot, minValue, maxValue)))
-                    .ToArray();
-
                 bool highlighted = IsHighlighted(s);
                 Color color = hasHighlight && !highlighted ? Color.FromArgb(95, s.Color) : s.Color;
                 float width = highlighted ? Math.Max(2f, SF(3)) : Math.Max(1f, SF(2));
-
-                if (points.Length == 1)
+                using var pen=new Pen(color,width){LineJoin=LineJoin.Round};
+                using var head=new SolidBrush(color);
+                using var shade=highlighted || _visible.Count==1 ?
+                    new LinearGradientBrush(plot,Color.FromArgb(60,s.Color),Color.FromArgb(0,s.Color),90) : null;
+                // BuildSeries supplies one sorted point per non-empty bucket.
+                for(int first=0;first<s.Points.Count;)
                 {
-                    using var brush = new SolidBrush(color);
-                    float r = highlighted ? SF(4) : SF(3);
-                    g.FillEllipse(brush, points[0].X - r, points[0].Y - r, r * 2, r * 2);
-                }
-                else
-                {
-                    using var pen = new Pen(color, width);
-                    pen.LineJoin=LineJoin.Round;
-                    if(highlighted || _visible.Count==1)
+                    int next=first+1;
+                    while(next<s.Points.Count && !Break(s.Points[next-1].Time,s.Points[next].Time)) next++;
+                    var points=new PointF[next-first];
+                    for(int i=first;i<next;i++)
                     {
-                        using var shade=new LinearGradientBrush(plot,Color.FromArgb(60,s.Color),Color.FromArgb(0,s.Color),90);
-                        using var fill=new GraphicsPath();
-                        fill.AddLines(points);
-                        fill.AddLine(points[^1].X,plot.Bottom,points[0].X,plot.Bottom);
-                        fill.CloseFigure();
-                        g.FillPath(shade,fill);
+                        var p=s.Points[i];
+                        points[i-first]=new PointF(TimeToX(p.Time,plot,minTime,maxTime),ValueToY(p.Avg,plot,minValue,maxValue));
                     }
-                    g.DrawLines(pen,points);
-                    using var head=new SolidBrush(color);
-                    float r=SF(2.8f);
+                    if(points.Length>1)
+                    {
+                        if(shade!=null)
+                        {
+                            using var fill=new GraphicsPath();
+                            fill.AddLines(points);
+                            fill.AddLine(points[^1].X,plot.Bottom,points[0].X,plot.Bottom);
+                            fill.CloseFigure();
+                            g.FillPath(shade,fill);
+                        }
+                        g.DrawLines(pen,points);
+                    }
+                    float r=points.Length==1 && highlighted?SF(4):SF(2.8f);
                     g.FillEllipse(head,points[^1].X-r,points[^1].Y-r,r*2,r*2);
+                    if(first>0 && points.Length>1) g.FillEllipse(head,points[0].X-r,points[0].Y-r,r*2,r*2);
+                    first=next;
                 }
             }
         }

@@ -102,7 +102,7 @@ namespace LiteMonitor.src.Core
         /// <summary>
         /// 获取纯数值字符串 (已处理缩放、舍入、紧凑模式)
         /// </summary>
-        public static string GetValueStr(string key, float? value, bool compact = false, bool showEstimate = true)
+        public static string GetValueStr(string key, float? value, bool compact = false, bool showEstimate = true, int? memoryMode = null)
         {
             float v = value ?? 0.0f;
             var type = GetType(key);
@@ -110,8 +110,7 @@ namespace LiteMonitor.src.Core
             // 1. 内存特殊处理 (容量 vs 百分比)
             if (type == MetricType.Memory)
             {
-                 var cfg = Settings.Load();
-                 if (cfg.MemoryDisplayMode == 1) // 容量模式
+                 if ((memoryMode ?? Settings.Load().MemoryDisplayMode) == 1) // 容量模式
                  {
                      double totalGB = (key.IndexOf("MEM", StringComparison.OrdinalIgnoreCase) >= 0) 
                         ? Settings.DetectedRamTotalGB 
@@ -179,14 +178,14 @@ namespace LiteMonitor.src.Core
         /// <summary>
         /// 获取单位字符串 (处理上下文、动态单位)
         /// </summary>
-        public static string GetUnitStr(string key, float? value, UnitContext context)
+        public static string GetUnitStr(string key, float? value, UnitContext context, int? memoryMode = null)
         {
             var type = GetType(key);
             
             // 1. 内存 (GB vs %)
             if (type == MetricType.Memory) 
             {
-                if (Settings.Load().MemoryDisplayMode != 1) return "%";
+                if ((memoryMode ?? Settings.Load().MemoryDisplayMode) != 1) return "%";
                 if (context == UnitContext.SettingsPanel || context == UnitContext.SettingsTaskbar) return "{u}";
 
                 double totalGB = (key.IndexOf("MEM", StringComparison.OrdinalIgnoreCase) >= 0) ? Settings.DetectedRamTotalGB : Settings.DetectedGpuVramTotalGB;

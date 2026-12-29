@@ -10,12 +10,9 @@ namespace LiteMonitor
 {
     public static class SettingsHelper
     {
-        // Cache path
-        private static readonly string _cachedPath = Path.Combine(AppContext.BaseDirectory, "settings.json");
-        private static readonly string _backupPath = Path.Combine(AppContext.BaseDirectory, "settings.json.bak");
-        private static readonly string _tempPath = Path.Combine(AppContext.BaseDirectory, "settings.json.tmp");
+        private static readonly SnapshotFile Store = new("settings.json");
         private static readonly object _ioLock = new object();
-        public static string FilePath => _cachedPath;
+        public static string FilePath => Store.Path;
 
         // Global block save lock
         public static bool GlobalBlockSave { get; set; } = false;
@@ -28,7 +25,7 @@ namespace LiteMonitor
             Settings s;
             lock (_ioLock)
             {
-                s = TryLoadFile(FilePath) ?? TryLoadFile(_backupPath) ?? new Settings();
+                s = Store.Load(TryLoadFile) ?? new Settings();
             }
 
             if (s.GroupAliases == null) s.GroupAliases = new Dictionary<string, string>();
@@ -97,13 +94,12 @@ namespace LiteMonitor
             {
                 try
                 {
-                    AtomicWrite(JsonSerializer.Serialize(settings,SaveOptions));
+                    Store.Save(settings, SaveOptions);
                     return true;
                 }
                 catch (Exception ex)
                 {
                     error=ex.Message;
-                    CleanupTempFile();
                     return false;
                 }
             }
@@ -113,9 +109,7 @@ namespace LiteMonitor
         {
             lock (_ioLock)
             {
-                DeleteFileIfExists(FilePath);
-                DeleteFileIfExists(_backupPath);
-                DeleteFileIfExists(_tempPath);
+                Store.Delete();
             }
         }
 
@@ -125,47 +119,20 @@ namespace LiteMonitor
             {
                 if (!File.Exists(path)) return null;
 
-                var json = File.ReadAllText(path);
-                return JsonSerializer.Deserialize<Settings>(json, new JsonSerializerOptions
+                using var json = JsonDocument.Parse(File.ReadAllText(path));
+                var root = json.RootElement;
+                if (root.ValueKind != JsonValueKind.Object || !root.EnumerateObject().Any()) return null;
+                var settings = root.Deserialize<Settings>(new JsonSerializerOptions
                 {
                     PropertyNameCaseInsensitive = true
                 });
+                if (settings?.MonitorItems == null || settings.MonitorItems.Any(m=>string.IsNullOrWhiteSpace(m?.Key))) return null;
+                return settings;
             }
             catch
             {
                 return null;
             }
-        }
-
-        private static void AtomicWrite(string json)
-        {
-            string? dir = Path.GetDirectoryName(FilePath);
-            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                Directory.CreateDirectory(dir);
-
-            File.WriteAllText(_tempPath, json);
-
-            if (File.Exists(FilePath))
-            {
-                try { File.Copy(FilePath, _backupPath, true); }
-                catch { }
-            }
-
-            File.Move(_tempPath, FilePath, true);
-        }
-
-        private static void CleanupTempFile()
-        {
-            try
-            {
-                if (File.Exists(_tempPath)) File.Delete(_tempPath);
-            }
-            catch { }
-        }
-
-        private static void DeleteFileIfExists(string path)
-        {
-            if (File.Exists(path)) File.Delete(path);
         }
 
         public static void InitDefaultItems(this Settings settings) => settings.MonitorItems = BuiltIns();

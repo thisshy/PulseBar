@@ -10,6 +10,7 @@ namespace LiteMonitor.src.Core
 {
     public class HardwareHistoryData
     {
+        [System.Text.Json.Serialization.JsonRequired]
         public List<HardwareHistoryPoint> Points { get; set; } = new List<HardwareHistoryPoint>();
     }
 
@@ -35,9 +36,7 @@ namespace LiteMonitor.src.Core
         public static readonly string[] PowerKeys = { "CPU.Power", "GPU.Power", "BAT.Power" };
         public static readonly string[] FpsKeys = { "FPS" };
 
-        private static readonly string _filePath = Path.Combine(AppContext.BaseDirectory, "HardwareHistory.json");
-        private static readonly string _backupPath = Path.Combine(AppContext.BaseDirectory, "HardwareHistory.json.bak");
-        private static readonly string _tempPath = Path.Combine(AppContext.BaseDirectory, "HardwareHistory.json.tmp");
+        private static readonly SnapshotFile Store = new("HardwareHistory.json");
         private static readonly object _dataLock = new object();
         private static readonly object _ioLock = new object();
         private static readonly TimeSpan _sampleInterval = TimeSpan.FromSeconds(10);
@@ -62,12 +61,14 @@ namespace LiteMonitor.src.Core
         {
             lock (_ioLock)
             {
-                var loaded = TryLoadFile(_filePath) ?? TryLoadFile(_backupPath) ?? new HardwareHistoryData();
-                loaded.Points ??= new List<HardwareHistoryPoint>();
-                loaded.Points.RemoveAll(p=>p==null || p.Values==null);
+                static bool BadRow(HardwareHistoryPoint? p) => p?.Values == null || p.Time == default;
+                var loaded = Store.Load(TryLoadFile, data => !data.Points.Exists(BadRow)) ?? new HardwareHistoryData();
+                loaded.Points.RemoveAll(BadRow);
                 lock (_dataLock)
                 {
                     Data = loaded;
+                    _currentBucket.Clear();
+                    _currentMinute = _lastSampleTime = DateTime.MinValue;
                     _lastSaveTime = DateTime.Now;
                     TrimUnsafe(DateTime.Now);
                 }
@@ -166,11 +167,10 @@ namespace LiteMonitor.src.Core
                     if (!flushPending && BuildCurrentPointUnsafe() is { } pending)
                         snapshot.Points.Add(pending);
                 }
-                try { AtomicWrite(snapshot); }
+                try { Store.Save(snapshot); }
                 catch (Exception ex)
                 {
                     Debug.WriteLine($"[HardwareHistoryLogger] 保存硬件趋势失败: {ex.Message}");
-                    CleanupTempFile();
                 }
             }
         }
@@ -179,11 +179,7 @@ namespace LiteMonitor.src.Core
         {
             foreach (string key in _supportedKeys)
             {
-                bool enabled = cfg.MonitorItems.Any(item =>
-                    item.Key.Equals(key, StringComparison.OrdinalIgnoreCase) &&
-                    (item.VisibleInPanel || item.VisibleInTaskbar));
-
-                if (enabled) yield return key;
+                if (cfg.IsAnyEnabled(key)) yield return key;
             }
         }
 
@@ -210,7 +206,8 @@ namespace LiteMonitor.src.Core
             {
                 if (!File.Exists(path)) return null;
                 using var input = File.OpenRead(path);
-                return JsonSerializer.Deserialize<HardwareHistoryData>(input);
+                var snapshot = JsonSerializer.Deserialize<HardwareHistoryData>(input);
+                return snapshot?.Points == null ? null : snapshot;
             }
             catch (Exception ex)
             {
@@ -265,36 +262,6 @@ namespace LiteMonitor.src.Core
                     lock (_ioLock) _saveRunning = false;
                 }
             });
-        }
-
-        private static void AtomicWrite(HardwareHistoryData snapshot)
-        {
-            string? dir = Path.GetDirectoryName(_filePath);
-            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                Directory.CreateDirectory(dir);
-
-            using (var output = File.Create(_tempPath))
-                JsonSerializer.Serialize(output,snapshot);
-
-            if (File.Exists(_filePath))
-            {
-                try { File.Copy(_filePath, _backupPath, true); }
-                catch (Exception ex) { Debug.WriteLine($"[HardwareHistoryLogger] 写入备份失败: {ex.Message}"); }
-            }
-
-            File.Move(_tempPath, _filePath, true);
-        }
-
-        private static void CleanupTempFile()
-        {
-            try
-            {
-                if (File.Exists(_tempPath)) File.Delete(_tempPath);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[HardwareHistoryLogger] 清理临时文件失败: {ex.Message}");
-            }
         }
 
         private static DateTime FloorMinute(DateTime time)
