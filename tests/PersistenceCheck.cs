@@ -41,8 +41,22 @@ internal static class PersistenceCheck
             var saved=SettingsHelper.Load();
             if (saved.HoverKeys.Contains("GPU.Fan")!=original.Contains("GPU.Fan"))
                 throw new Exception("Ctrl+S did not persist the second edit");
-            Click(metric);
+            form.SwitchPage("Appearance");
+            var increase=Button("增大任务栏字号");
+            for (int i=0;i<5;i++) Click(increase);
+            if (cfg.TaskbarFontScalePercent!=100) throw new Exception("Draft changed live text size");
+            Click(Button("保存"));
+            if (increase.IsDisposed || SettingsHelper.Load().TaskbarFontScalePercent!=125 ||
+                cfg.TaskbarFontScalePercent!=125 || cfg.HoverScalePercent!=saved.HoverScalePercent)
+                throw new Exception("Taskbar text size was not saved independently");
+            Click(Button("还原任务栏字号"));
+            Click(Button("保存"));
+            if (SettingsHelper.Load().TaskbarFontScalePercent!=100) throw new Exception("Reset did not persist");
+            Click(Button("减小任务栏字号"));
+            form.SwitchPage("Hover");
+            Click(form.Controls.Cast<Control>().First(x=>x.AccessibleDescription=="GPU.Fan"));
             Click(Button("取消"));
+            if (SettingsHelper.Load().TaskbarFontScalePercent!=100) throw new Exception("Cancel changed the taskbar font");
             if (!SettingsHelper.Load().HoverKeys.SequenceEqual(saved.HoverKeys))
                 throw new Exception("Cancel changed the last saved state");
             void CheckPage()

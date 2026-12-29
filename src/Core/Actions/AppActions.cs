@@ -205,7 +205,7 @@ namespace LiteMonitor.src.Core.Actions
 
         // =============================================================
         // --- 内部辅助 ---
-        private static void ReloadTaskbarWindows()
+        internal static void ReloadTaskbarWindows()
         {
             // [Fix] 使用 ToList() 创建副本，防止 ReloadLayout -> TooltipHelper -> Dispose 修改 OpenForms 集合导致枚举异常
             var targets = Application.OpenForms.OfType<TaskbarForm>().ToList();

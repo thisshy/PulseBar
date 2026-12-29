@@ -55,7 +55,7 @@ namespace LiteMonitor
             if (cols == null || cols.Count == 0) return 0;
             if (_mode == LayoutMode.Taskbar && _settings.EnableDialStrip && DialStrip.Matches(cols))
             {
-                PanelWidth = DialStrip.Layout(cols, taskbarHeight,maxWidth);
+                PanelWidth = DialStrip.Layout(cols, taskbarHeight, maxWidth, _settings.TaskbarFontScale);
                 return taskbarHeight;
             }
             
@@ -120,15 +120,16 @@ namespace LiteMonitor
 
                 if (_mode == LayoutMode.Taskbar)
                 {
-                    int fixOffset = 1; 
+                    int fixOffset = _settings.TaskbarFontScalePercent > 100 ? 0 : 1;
                     
                     if (isTaskbarSingle) {
                         col.BoundsTop = new Rectangle(x, col.Bounds.Y + fixOffset, col.ColumnWidth, colHeight);
                         col.BoundsBottom = Rectangle.Empty;
                     } else {
                         // 双行模式
-                        col.BoundsTop = new Rectangle(x, col.Bounds.Y + s.VOff + fixOffset, col.ColumnWidth, _rowH - s.VOff);
-                        col.BoundsBottom = new Rectangle(x, col.Bounds.Y + _rowH - s.VOff + fixOffset, col.ColumnWidth, _rowH);
+                        int inset = _settings.TaskbarFontScalePercent > 100 ? 0 : s.VOff;
+                        col.BoundsTop = new Rectangle(x, col.Bounds.Y + inset + fixOffset, col.ColumnWidth, _rowH - inset);
+                        col.BoundsBottom = new Rectangle(x, col.Bounds.Y + _rowH - inset + fixOffset, col.ColumnWidth, _rowH);
                     }
                 }
                 else

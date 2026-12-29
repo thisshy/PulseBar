@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.2/PulseBar-v1.9.2-windows-x64.zip"><img src="docs/readme/download-zh.png" height="38" alt="下载 PulseBar v1.9.2 · Windows x64 压缩包"></a>
+  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.3/PulseBar-v1.9.3-windows-x64.zip"><img src="docs/readme/download-zh.png" height="38" alt="下载 PulseBar v1.9.3 · Windows x64 压缩包"></a>
   <a href="https://github.com/thisshy/PulseBar/releases"><img src="docs/readme/releases-zh.png" height="38" alt="版本记录"></a>
   <a href="README.en.md"><img src="docs/readme/language-zh.png" height="38" alt="English"></a>
 </p>
@@ -30,6 +30,7 @@
   <img src="docs/readme/views-zh.png" width="100%" alt="左侧是可按类别筛选的 32 项监控设置，右侧是悬停浮窗，显示开机时长、频率、温度、功耗和网速等示例读数。">
 </p>
 
+- **任务栏字号**　在「常规」中点 − 或 +，预览 80% 到 150% 的字号，每次调整 5%。保存后在本机生效，浮窗大小独立设置。点「还原」再保存即可恢复 100%。
 - **浮窗分组**　CPU 和 GPU 各自成组，显存占用跟随 GPU。组内可调整顺序，跨组拖动会交换整组位置。双栏浮窗会把每组读数放在同一列。
 - **调整布局**　在「排列」里拖动卡片交换位置。任务栏每列两项，选奇数项时最后一项独占一列。默认八项在 40 像素高的任务栏中占 288 像素宽。
 - **选对设备**　在「传感器」里指定显卡、磁盘、网卡和风扇来源。多块硬盘或多个网络连接时，可以只看关心的那一个。

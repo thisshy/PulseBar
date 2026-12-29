@@ -65,6 +65,13 @@ namespace LiteMonitor
 
         public string TaskbarFontFamily { get; set; } = DEFAULT_TB_FONT;
         public float TaskbarFontSize { get; set; } = DEFAULT_TB_SIZE_BOLD;
+        private int _taskbarFontScalePercent = 100;
+        public int TaskbarFontScalePercent
+        {
+            get => _taskbarFontScalePercent;
+            set => _taskbarFontScalePercent = Math.Clamp(value, 80, 150);
+        }
+        [JsonIgnore] public float TaskbarFontScale => TaskbarFontScalePercent / 100f;
         public bool TaskbarFontBold { get; set; } = true;
         
         // 间距配置 (单位: px, 会自动随 DPI 缩放)

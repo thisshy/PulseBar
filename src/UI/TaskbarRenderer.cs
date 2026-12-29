@@ -12,6 +12,7 @@ namespace LiteMonitor
         
         // 字体缓存 - 直接初始化，避免每次渲染都创建字体
         private static Font? _cachedFont = null;
+        private static int _scaledLineHeight;
 
         // 浅色主题
         private static readonly Color LABEL_LIGHT = Color.FromArgb(20, 20, 20);
@@ -42,8 +43,9 @@ namespace LiteMonitor
                 _cachedFont = null;
             }
 
-            // 无论开关怎么变，这里拿到的永远是正确参数
-            _cachedFont = UIUtils.GetFont(s.Font, s.Size, s.Bold);
+            // Reload owns this copy. The shared font must survive returning to an earlier size.
+            _cachedFont = (Font)UIUtils.GetFont(s.Font, s.Size, s.Bold).Clone();
+            _scaledLineHeight = cfg.TaskbarFontScalePercent > 100 ? _cachedFont.Height : 0;
 
             // 颜色依然允许自定义
             _useCustom = cfg.TaskbarCustomStyle;
@@ -114,6 +116,10 @@ namespace LiteMonitor
 
             // 直接使用缓存的字体，不再 new Font
             Font font = _cachedFont!;
+            // GDI top-aligns text if the font line box exceeds the row height.
+            // Grow only the drawing rectangle around its center, leaving hit targets intact.
+            if (_scaledLineHeight > rc.Height)
+                rc.Inflate(0, (_scaledLineHeight - rc.Height + 1) / 2);
 
             Color labelColor, valueColor;
 

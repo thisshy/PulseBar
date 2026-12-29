@@ -31,10 +31,10 @@ internal static class DialStrip
         return true;
     }
 
-    internal static int Layout(List<Column> cols, int height, int maxWidth=int.MaxValue)
+    internal static int Layout(List<Column> cols, int height, int maxWidth=int.MaxValue, float fontScale=1f)
     {
         int count=cols.Count;
-        int width=Math.Min(maxWidth,(height*ColumnWidth*count + DesignHeight/2)/DesignHeight);
+        int width = Math.Min(maxWidth, (int)MathF.Round(height * ColumnWidth * count * fontScale / DesignHeight, MidpointRounding.AwayFromZero));
         for (int i=0;i<count;i++)
         {
             int x=i*width/count, next=(i+1)*width/count;
@@ -47,7 +47,7 @@ internal static class DialStrip
         return width;
     }
 
-    internal static void Paint(Graphics g, List<Column> cols, Size size)
+    internal static void Paint(Graphics g, List<Column> cols, Size size, float fontScale=1f)
     {
         if (size.Width < 1 || size.Height < 1 || cols.Count==0) return;
         var saved = g.Save();
@@ -65,28 +65,40 @@ internal static class DialStrip
             g.FillRectangle(bg, -1, -1, span+2, 82);
             using var divider = new Pen(Color.FromArgb(42, White));
             for (int j = 1; j < cols.Count; ++j) g.DrawLine(divider, j*ColumnWidth, 15, j*ColumnWidth, 65);
+            // Layout already scaled the column widths. Scale the contents vertically too,
+            // keeping the background fixed and using the outer margins for larger text.
+            var rows = new Rows(fontScale);
+            g.ScaleTransform(1, fontScale);
             for (int i = 0; i < cols.Count; i++)
             {
                 var col = cols[i];
                 int x = i*ColumnWidth;
-                if (col.Bottom==null) Single(g,col.Top!,x,40);
+                if (col.Bottom==null) Single(g,col.Top!,x,rows.Center);
                 else if (col.Top!.Key == "CPU.Temp" && col.Bottom!.Key == "CPU.Power")
-                    Pair(g, col, x, Ice, "CPU");
+                    Pair(g, col, x, rows, Ice, "CPU");
                 else if (col.Top.Key == "GPU.Load" && col.Bottom!.Key == "GPU.Power")
-                    Pair(g, col, x, Lilac, "GPU");
+                    Pair(g, col, x, rows, Lilac, "GPU");
                 else if (col.Top.Key == "MEM.Load" && col.Bottom!.Key == "DISK.Temp")
-                    Pair(g, col, x, Mint, null);
+                    Pair(g, col, x, rows, Mint, null);
                 else if (col.Top.Key == "NET.Up" && col.Bottom!.Key == "NET.Down")
-                    Network(g, col, x);
+                    Network(g, col, x, rows);
                 else
                 {
                     // Separate labels keep swapped cards legible even when both values share a unit.
-                    Single(g,col.Top,x,23);
-                    Single(g,col.Bottom!,x,57);
+                    Single(g,col.Top,x,rows.Top);
+                    Single(g,col.Bottom!,x,rows.Bottom);
                 }
             }
         }
         finally { g.Restore(saved); }
+    }
+
+    private readonly record struct Rows(float Scale)
+    {
+        public float Center => DesignHeight / (2 * Scale);
+        private float Offset => Math.Clamp(17 * Scale, 17, 20) / Scale;
+        public float Top => Center - Offset;
+        public float Bottom => Center + Offset;
     }
 
     private static Pen Stroke(Color c, float width) => new(c, width)
@@ -124,7 +136,7 @@ internal static class DialStrip
             Text(g, unit, anchor+3, y+2, unitWidth, unitSize, Unit, StringAlignment.Near);
     }
 
-    private static void Single(Graphics g, MetricItem item, int x, int y)
+    private static void Single(Graphics g, MetricItem item, int x, float y)
     {
         bool zh = LanguageManager.CurrentLang.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
         var tint=src.UI.PanelArt.Accent(item.Key);
@@ -141,28 +153,29 @@ internal static class DialStrip
         Readout(g,item,x+48,x+(wide ? 96 : 103),y,22,15,wide ? 42 : 35);
     }
 
-    private static void Pair(Graphics g, Column col, int x, Color tint, string? sharedLabel)
+    private static void Pair(Graphics g, Column col, int x, Rows rows, Color tint, string? sharedLabel)
     {
         if (sharedLabel != null)
-            Text(g,sharedLabel,x+7,40,44,20,tint,StringAlignment.Center);
+            Text(g,sharedLabel,x+7,rows.Center,44,20,tint,StringAlignment.Center);
         else
         {
             bool zh = LanguageManager.CurrentLang.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
             string face = zh ? "Microsoft YaHei UI" : "Segoe UI Semibold";
-            Text(g,zh ? "内存" : "RAM",x+7,23,44,19,tint,StringAlignment.Center,face);
-            Text(g,zh ? "磁盘" : "Disk",x+7,57,44,19,tint,StringAlignment.Center,face);
+            Text(g,zh ? "内存" : "RAM",x+7,rows.Top,44,19,tint,StringAlignment.Center,face);
+            Text(g,zh ? "磁盘" : "Disk",x+7,rows.Bottom,44,19,tint,StringAlignment.Center,face);
         }
-        Readout(g,col.Top!,x+52,x+108,23,24,16,31);
-        Readout(g,col.Bottom!,x+52,x+108,57,24,16,31);
+        Readout(g,col.Top!,x+52,x+108,rows.Top,24,16,31);
+        Readout(g,col.Bottom!,x+52,x+108,rows.Bottom,24,16,31);
     }
 
-    private static void Network(Graphics g, Column col, int x)
+    private static void Network(Graphics g, Column col, int x, Rows rows)
     {
         using var pen=Stroke(Amber,2);
         for(int k=0;k<2;k++)
         {
-            int y=k==0?23:57, direction=k==0?-1:1;
-            int cx=x+17, tip=y+direction*8;
+            float y = k == 0 ? rows.Top : rows.Bottom;
+            int direction = k == 0 ? -1 : 1;
+            float cx = x + 17, tip = y + direction * 8;
             g.DrawLine(pen,cx,y-direction*8,cx,tip);
             g.DrawLine(pen,cx-6,tip-direction*6,cx,tip);
             g.DrawLine(pen,cx+6,tip-direction*6,cx,tip);

@@ -80,6 +80,9 @@ internal static class InterfaceCheck
                 Press(settings,zh?"风扇与温度":"Fans & temps"); Snap(settings,path+"fans");
                 Press(settings,zh?"主要设备":"Devices");
                 settings.SwitchPage("Appearance"); Snap(settings,path+"general");
+                for (int i=0;i<10;i++) Press(settings,zh?"增大任务栏字号":"Increase taskbar text size");
+                Snap(settings,path+"large-text");
+                Press(settings,zh?"还原任务栏字号":"Reset taskbar text size");
                 Press(settings,zh?"界面动效":"Interface motion");
                 Expect(!Motion.Effects,"Reduced motion");
                 Press(settings,zh?"界面动效":"Interface motion");

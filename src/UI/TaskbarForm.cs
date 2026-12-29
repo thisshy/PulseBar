@@ -255,7 +255,7 @@ namespace LiteMonitor
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             if (_cfg.EnableDialStrip && !_bizHelper.IsVertical() && DialStrip.Matches(_cols))
-                DialStrip.Paint(g, _cols, ClientSize);
+                DialStrip.Paint(g, _cols, ClientSize, _cfg.TaskbarFontScale);
             else
                 TaskbarRenderer.Render(g, _cols, _bizHelper.LastIsLightTheme);
         }

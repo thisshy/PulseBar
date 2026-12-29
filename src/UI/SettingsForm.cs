@@ -254,20 +254,66 @@ public sealed partial class SettingsForm : Form
 
     private void BuildStyle()
     {
-        Toggle(91,"dial",T("极简双行布局","Minimal taskbar"),T("相邻两项排成一列，宽度随选择变化","Two readings per column. Width follows your selection."),
+        Toggle(90,"dial",T("极简双行布局","Minimal taskbar"),T("相邻两项排成一列，宽度随选择变化","Two readings per column. Width follows your selection."),
             ()=>_draft.EnableDialStrip,v=>{ _draft.EnableDialStrip=v; if(v) _draft.TaskbarSingleLine=false; });
-        Segments(139,"MEM.Load",T("内存显示","Memory"),[T("容量","Size"),T("百分比","Percent")],
+        BuildTaskbarFont(132);
+        Segments(174,"MEM.Load",T("内存显示","Memory"),[T("容量","Size"),T("百分比","Percent")],
             [1,0],()=>_draft.MemoryDisplayMode,v=>_draft.MemoryDisplayMode=v);
-        Toggle(187,"eye",T("悬停显示详情","Hover details"),T("鼠标移至任务栏面板时显示实时读数","Show live readings over the taskbar"),
+        Toggle(216,"eye",T("悬停显示详情","Hover details"),T("鼠标移至任务栏面板时显示实时读数","Show live readings over the taskbar"),
             ()=>_draft.TaskbarHoverShowAll,v=>{ _draft.TaskbarHoverShowAll=v; if(v && _hover.Count==0) _hover.AddRange(MetricCatalog.DefaultHover); });
-        Segments(235,"scale",T("浮窗大小","Popup size"),["85%","100%","115%"],
+        Segments(258,"scale",T("浮窗大小","Popup size"),["85%","100%","115%"],
             [85,100,115],()=>_draft.HoverScalePercent,v=>_draft.HoverScalePercent=v);
-        Segments(331,"refresh",T("刷新间隔","Refresh interval"),["0.5 "+T("秒","s"),"1 "+T("秒","s"),"2 "+T("秒","s")],
+        Toggle(300,"align",T("任务栏靠左","Align left"),"",()=>_draft.TaskbarAlignLeft,v=>_draft.TaskbarAlignLeft=v);
+        Segments(342,"refresh",T("刷新间隔","Refresh interval"),["0.5 "+T("秒","s"),"1 "+T("秒","s"),"2 "+T("秒","s")],
             [500,1000,2000],()=>_draft.RefreshMs,v=>_draft.RefreshMs=v);
-        Toggle(379,"effects",T("界面动效","Interface motion"),T("仅在操作时播放，跟随系统动画偏好","Short transitions that respect system preferences"),
+        Toggle(384,"effects",T("界面动效","Interface motion"),T("仅在操作时播放，跟随系统动画偏好","Short transitions that respect system preferences"),
             ()=>_draft.InterfaceEffects,v=>{ _draft.InterfaceEffects=v; Motion.Effects=v; });
-        Toggle(427,"start",T("开机启动","Run at sign-in"),"",()=>_draft.AutoStart,v=>_draft.AutoStart=v);
-        Toggle(283,"align",T("任务栏靠左","Align left"),"",()=>_draft.TaskbarAlignLeft,v=>_draft.TaskbarAlignLeft=v);
+        Toggle(426,"start",T("开机启动","Run at sign-in"),"",()=>_draft.AutoStart,v=>_draft.AutoStart=v);
+    }
+
+    private void BuildTaskbarFont(int y)
+    {
+        string name = T("任务栏字号", "Taskbar text size");
+        var preview = Add(name, 24, y-21, 416, 42, (g,_) => {
+            Box(g,new(0,1,616,40),9,Sheet);
+            Label(g,"Aa",7,21,30,14,Ice,true,Center,true);
+            Label(g,name,46,21,152,13.5f,Title,true);
+            float scale = _draft.TaskbarFontScale;
+            Label(g,"CPU",202,21,68,10*scale,Ice,true,Far,true);
+            Label(g,"54.3 °C",278,21,120,12*scale,Title,true,Near,true);
+        },()=>{});
+        preview.TabStop = false;
+        preview.Cursor = Cursors.Default;
+        var value = Add(name,478,y-21,62,42,(g,_) => {
+            Box(g,new(-12,1,86,40),9,Sheet);
+            Label(g,$"{_draft.TaskbarFontScalePercent}%",0,21,62,14,Ice,true,Center,true);
+        },()=>{});
+        value.TabStop = false;
+        value.Cursor = Cursors.Default;
+        void UpdateValue()
+        {
+            value.AccessibleName = $"{name} {_draft.TaskbarFontScalePercent}%";
+            value.Invalidate();
+            preview.Invalidate();
+        }
+        void Step(string action, string caption, int x, int w, int delta)
+        {
+            Add(action,x,y-21,w,42,(g,over) => {
+                Box(g,new(-12,1,w+(delta==0 ? 12 : 24),40),9,Sheet);
+                Box(g,new(1,7,delta==0 ? w-9 : w-2,28),7,over ? Edge : Raised);
+                Label(g,caption,0,21,delta==0 ? w-8 : w,delta==0 ? 12.5f : 17,over ? Ice : Title,false,Center);
+            },()=>{
+                int before = _draft.TaskbarFontScalePercent;
+                _draft.TaskbarFontScalePercent = delta == 0 ? 100 : before + delta;
+                if (before == _draft.TaskbarFontScalePercent) return;
+                UpdateValue();
+                MarkChanged();
+            });
+        }
+        Step(T("减小任务栏字号","Decrease taskbar text size"),"−",440,38,-5);
+        Step(T("增大任务栏字号","Increase taskbar text size"),"+",540,38,5);
+        Step(T("还原任务栏字号","Reset taskbar text size"),T("还原","Reset"),578,62,0);
+        UpdateValue();
     }
 
     private void Fallback(int y) => Toggle(y,"gpu",T("核显补充读取","Integrated GPU fallback"),
@@ -286,14 +332,14 @@ public sealed partial class SettingsForm : Form
     private void Toggle(int y,string icon,string name,string hint,Func<bool> get,Action<bool> set)
     {
         Face face=null!;
-        int h=_tab==2 ? 46 : 55;
+        int h=_tab==2 ? 42 : 55;
         face=Add(name,24,y-h/2,616,h,(g,over)=>{
-            if (h==46)
+            if (h==42)
             {
-                Box(g,new(0,1,616,44),9,over ? Raised : Sheet);
-                Symbol(g,icon,22,23,Ice);
-                Label(g,name,46,hint.Length==0 ? 23 : 14,420,13.5f,Title,true);
-                if (hint.Length>0) Label(g,hint,46,32,506,11.8f,Muted);
+                Box(g,new(0,1,616,40),9,over ? Raised : Sheet);
+                Symbol(g,icon,22,21,Ice);
+                Label(g,name,46,hint.Length==0 ? 21 : 12.5f,420,13.5f,Title,true);
+                if (hint.Length>0) Label(g,hint,46,30,506,11.5f,Muted);
             }
             else Row(g,icon,name,hint,over);
             bool on=get();
@@ -314,9 +360,9 @@ public sealed partial class SettingsForm : Form
 
     private void Segments(int y,string icon,string name,string[] names,int[] values,Func<int> get,Action<int> set)
     {
-        var label=Add(name,24,y-23,416,46,(g,_)=>{
-            Box(g,new(0,1,616,44),9,Sheet);
-            Symbol(g,icon,22,23,Ice);Label(g,name,46,23,350,13.5f,Title,true);
+        var label=Add(name,24,y-21,416,42,(g,_)=>{
+            Box(g,new(0,1,616,40),9,Sheet);
+            Symbol(g,icon,22,21,Ice);Label(g,name,46,21,350,13.5f,Title,true);
         },()=>{});
         label.TabStop=false;
         label.Cursor=Cursors.Default;
@@ -325,11 +371,11 @@ public sealed partial class SettingsForm : Form
         for (int i=0;i<names.Length;i++)
         {
             int index=i;
-            var choice=Add(name+" "+names[index],440+i*width,y-23,width,46,(g,over)=>{
-                Box(g,new(-10,1,220,44),9,Sheet);
+            var choice=Add(name+" "+names[index],440+i*width,y-21,width,42,(g,over)=>{
+                Box(g,new(-10,1,220,40),9,Sheet);
                 bool active=get()==values[index];
-                Box(g,new(1,8,width-2,30),7,active ? Selected : over ? Edge : Raised);
-                Label(g,names[index],0,23,width,12.5f,active ? Ice : Muted,active,Center);
+                Box(g,new(1,7,width-2,28),7,active ? Selected : over ? Edge : Raised);
+                Label(g,names[index],0,21,width,12.5f,active ? Ice : Muted,active,Center);
             },()=>{
                 if (get()==values[index]) return;
                 set(values[index]); MarkChanged();
@@ -338,7 +384,7 @@ public sealed partial class SettingsForm : Form
             choice.CheckedState=get()==values[i];
             buttons.Add(choice);
         }
-        var cap=Add("",632,y-23,8,46,(g,_)=>Box(g,new(-14,1,22,44),9,Sheet),()=>{});
+        var cap=Add("",632,y-21,8,42,(g,_)=>Box(g,new(-14,1,22,40),9,Sheet),()=>{});
         cap.Cursor=Cursors.Default;
         cap.TabStop=false;
     }
@@ -410,6 +456,7 @@ public sealed partial class SettingsForm : Form
         target.TaskbarSingleLine=_draft.TaskbarSingleLine;
         target.MemoryDisplayMode=_draft.MemoryDisplayMode;
         target.TaskbarHoverShowAll=_draft.TaskbarHoverShowAll;
+        target.TaskbarFontScalePercent=_draft.TaskbarFontScalePercent;
         target.HoverScalePercent=_draft.HoverScalePercent;
         target.TaskbarAlignLeft=_draft.TaskbarAlignLeft;
         target.PreferredGpu=_draft.PreferredGpu;
@@ -422,6 +469,7 @@ public sealed partial class SettingsForm : Form
     private void SaveChanges()
     {
         bool autoChange=_live.AutoStart!=_draft.AutoStart;
+        bool fontChanged = _live.TaskbarFontScalePercent != _draft.TaskbarFontScalePercent;
         bool layoutChanged=_orderChanged || !_live.HoverKeys.SequenceEqual(_hover) ||
             _live.PreferredCpuFan!=_draft.PreferredCpuFan || _live.PreferredCpuPump!=_draft.PreferredCpuPump ||
             _live.PreferredCaseFan!=_draft.PreferredCaseFan || _live.PreferredMoboTemp!=_draft.PreferredMoboTemp ||
@@ -446,7 +494,9 @@ public sealed partial class SettingsForm : Form
         if (_ui!=null)
         {
             if (autoChange) AppActions.ApplyAutoStart(_live);
+            if (fontChanged) TaskbarRenderer.ReloadStyle(_live);
             if (layoutChanged) AppActions.ApplyMonitorLayout(_ui,_main,false);
+            else if (fontChanged) AppActions.ReloadTaskbarWindows();
             if (visibilityChange) AppActions.ApplyVisibility(_live,_main);
         }
 

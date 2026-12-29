@@ -446,7 +446,7 @@ namespace LiteMonitor
         {
             // 如果开启了自定义布局，完全使用自定义参数
             if (settings.TaskbarCustomLayout) return new Settings.TBStyle {
-                Font = settings.TaskbarFontFamily, Size = settings.TaskbarFontSize, Bold = settings.TaskbarFontBold,
+                Font = settings.TaskbarFontFamily, Size = settings.TaskbarFontSize * settings.TaskbarFontScale, Bold = settings.TaskbarFontBold,
                 Gap = settings.TaskbarItemSpacing, Inner = settings.TaskbarInnerSpacing, VOff = settings.TaskbarVerticalPadding
             };
 
@@ -455,7 +455,7 @@ namespace LiteMonitor
 
             return new Settings.TBStyle {
                 Font = Settings.DEFAULT_TB_FONT, 
-                Size = isSmall ? Settings.DEFAULT_TB_SIZE_REGULAR : Settings.DEFAULT_TB_SIZE_BOLD,
+                Size = (isSmall ? Settings.DEFAULT_TB_SIZE_REGULAR : Settings.DEFAULT_TB_SIZE_BOLD) * settings.TaskbarFontScale,
                 Bold = !isSmall,
                 Gap = Settings.DEFAULT_TB_GAP, 
                 Inner = isSmall ? Settings.DEFAULT_TB_INNER_REGULAR : Settings.DEFAULT_TB_INNER_BOLD, 

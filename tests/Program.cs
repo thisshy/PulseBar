@@ -179,6 +179,62 @@ MetricItem Sample(string key,float? value)
         "DASH.Uptime"=>"1 天 3 时 9 分",_=>""};
     return item;
 }
+// Use both special pairs and individually labelled rows at the two common taskbar heights.
+var scaleConfig = config.DeepClone();
+Check(scaleConfig.TaskbarFontScalePercent == 100, "Legacy settings retain the original font");
+var baseline = scaleConfig.GetStyle().Size;
+foreach (int height in new[] { 40, 80 })
+{
+    MetricItem[] readings = height == 40
+        ? [Sample("NET.Up",10.5f*1024),Sample("NET.Down",21.5f*1024),Sample("DISK.Temp",40),
+           Sample("MEM.Load",45.6f),Sample("CPU.Temp",49),Sample("CPU.Power",49.8f),Sample("GPU.Temp",45),Sample("GPU.Power",22.2f)]
+        : [Sample("CPU.Temp",54.1f),Sample("CPU.Power",22.9f),Sample("MEM.Load",60.3f),Sample("DISK.Temp",33),
+           Sample("NET.Up",144*1024),Sample("NET.Down",12.7f*1024),Sample("CASE.Fan",2800),Sample("CPU.Fan",2500)];
+    var cols = readings.Chunk(2).Select(pair=>new Column{Top=pair[0],Bottom=pair[1]}).ToList();
+    var layout = new HorizontalLayout(ThemeManager.Current, 300, LayoutMode.Taskbar, scaleConfig);
+    for (int percent = 80; percent <= 150; percent += 5)
+    {
+        scaleConfig.TaskbarFontScalePercent = percent;
+        Check(layout.Build(cols,height) == height, "Fixed taskbar height");
+        int width = layout.PanelWidth;
+        Check(width == (height * 72 * percent + 500) / 1000 && cols[^1].Bounds.Right == width, "Taskbar text width");
+        Check(Math.Abs(scaleConfig.GetStyle().Size - baseline * percent / 100f) < .001f, "Standard taskbar font");
+        using var image = new Bitmap(width,height);
+        using (var g=Graphics.FromImage(image)) DialStrip.Paint(g,cols,image.Size,scaleConfig.TaskbarFontScale);
+        if (percent is 80 or 100 or 125 or 150)
+            image.Save(Path.Combine(output,$"font-{height}-{percent}.png"),ImageFormat.Png);
+        layout.Build(cols,height,200);
+        Check(layout.PanelWidth == 200 && cols[^1].Bounds.Right == 200, "Respect tray boundary after zoom");
+    }
+}
+scaleConfig.EnableDialStrip = false;
+var standardPair = new List<Column> { new() {
+    Top = new MetricItem { Key="CPU.Temp", ShortLabel="CPU", Value=52.6f, DisplayValue=52.6f },
+    Bottom = new MetricItem { Key="GPU.Power", ShortLabel="GPU", Value=39.4f, DisplayValue=39.4f }
+} };
+int originalWidth = 0;
+foreach (int percent in new[] { 100, 150, 100 })
+{
+    scaleConfig.TaskbarFontScalePercent = percent;
+    var layout = new HorizontalLayout(ThemeManager.Current, 300, LayoutMode.Taskbar, scaleConfig);
+    layout.Build(standardPair,40);
+    if (originalWidth == 0) originalWidth = layout.PanelWidth;
+    Check(percent == 100 ? layout.PanelWidth == originalWidth : layout.PanelWidth > originalWidth, "Standard font resize and reset");
+    TaskbarRenderer.ReloadStyle(scaleConfig);
+    using var bitmap = new Bitmap(layout.PanelWidth,40);
+    using (var g=Graphics.FromImage(bitmap))
+    {
+        g.Clear(Color.Black);
+        TaskbarRenderer.Render(g,standardPair,false);
+    }
+    bitmap.Save(Path.Combine(output,$"standard-{percent}.png"),ImageFormat.Png);
+}
+scaleConfig.TaskbarFontScalePercent = 999;
+Check(scaleConfig.TaskbarFontScalePercent == 150, "Maximum taskbar font");
+scaleConfig.TaskbarFontScalePercent = -5;
+Check(scaleConfig.TaskbarFontScalePercent == 80 && scaleConfig.HoverScalePercent == config.HoverScalePercent, "Independent popup scale");
+Console.WriteLine("PASS: taskbar text 80–150%, fixed height, width limits and independent popup");
+
 var all=MetricCatalog.All.Select(k=>Sample(k,MetricUtils.GetType(k) switch {
     MetricType.RPM=>1520,MetricType.FPS=>144,MetricType.Frequency=>3200,
     MetricType.DataSpeed=>128*1048576, MetricType.DataSize=>3.25f*1073741824,
