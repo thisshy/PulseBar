@@ -12,9 +12,9 @@ internal static class DialStrip
         ["CPU.Temp", "CPU.Power", "GPU.Load", "GPU.Power", "MEM.Load", "DISK.Temp", "NET.Up", "NET.Down"];
     private const int ColumnWidth = 144;
     private const int DesignHeight = 80;
-    private static Color Ice => Art.Light ? Art.Ice : Color.FromArgb(122, 218, 253);
-    private static Color Lilac => Art.Light ? Art.Lilac : Color.FromArgb(193, 165, 255);
-    private static Color Mint => Art.Light ? Art.Mint : Color.FromArgb(128, 229, 201);
+    // Labels and values share one design size, regardless of column order or pairing.
+    internal const float TextSize = 24;
+    private const float UnitSize = 16;
     private static Color Amber => Art.Light ? Art.Amber : Color.FromArgb(255, 207, 142);
     private static Color White => Art.Light ? Art.Title : Color.FromArgb(246, 248, 255);
     private static Color Unit => Art.Light ? Art.Muted : Color.FromArgb(199, 212, 232);
@@ -73,20 +73,18 @@ internal static class DialStrip
             {
                 var col = cols[i];
                 int x = i*ColumnWidth;
-                if (col.Bottom==null) Single(g,col.Top!,x,rows.Center);
-                else if (col.Top!.Key == "CPU.Temp" && col.Bottom!.Key == "CPU.Power")
-                    Pair(g, col, x, rows, Ice, "CPU");
-                else if (col.Top.Key == "GPU.Load" && col.Bottom!.Key == "GPU.Power")
-                    Pair(g, col, x, rows, Lilac, "GPU");
-                else if (col.Top.Key == "MEM.Load" && col.Bottom!.Key == "DISK.Temp")
-                    Pair(g, col, x, rows, Mint, null);
-                else if (col.Top.Key == "NET.Up" && col.Bottom!.Key == "NET.Down")
+                var top = col.Top!;
+                if (col.Bottom is not { } bottom)
+                    Reading(g, top, x, rows.Center);
+                else if (top.Key == "NET.Up" && bottom.Key == "NET.Down")
                     Network(g, col, x, rows);
                 else
                 {
-                    // Separate labels keep swapped cards legible even when both values share a unit.
-                    Single(g,col.Top,x,rows.Top);
-                    Single(g,col.Bottom!,x,rows.Bottom);
+                    bool shared = (top.Key, bottom.Key) is ("CPU.Temp", "CPU.Power")
+                        or ("GPU.Temp" or "GPU.Load", "GPU.Power");
+                    if (shared) Label(g, top, x, rows.Center);
+                    Reading(g, top, x, rows.Top, !shared);
+                    Reading(g, bottom, x, rows.Bottom, !shared);
                 }
             }
         }
@@ -123,49 +121,40 @@ internal static class DialStrip
         g.Restore(state);
     }
 
-    private static void Readout(Graphics g, MetricItem m, float left, float anchor, float y,
-        float px, float unitSize, float unitWidth)
+    private static void Readout(Graphics g, MetricItem m, float left, float anchor, float y, float unitWidth)
     {
         float sample=m.Value ?? float.NaN;
         bool hasData = float.IsFinite(sample);
         var value = hasData ? MetricUtils.GetValueStr(m.Key, sample, showEstimate: false) : "—";
+        Text(g, value, left, y, anchor-left, TextSize, White, StringAlignment.Far);
+        if (!hasData) return;
         var unit = MetricUtils.GetUnitStr(m.Key, sample, MetricUtils.UnitContext.Panel);
         unit = MetricUtils.GetDisplayUnit(m.Key, unit, m.BoundConfig?.UnitTaskbar);
-        Text(g, value, left, y, anchor-left, px, White, StringAlignment.Far);
-        if (hasData)
-            Text(g, unit, anchor+3, y+2, unitWidth, unitSize, Unit, StringAlignment.Near);
+        if (unit.Length > 0)
+            Text(g, unit.TrimStart(), anchor+3, y+2, unitWidth, UnitSize, Unit, StringAlignment.Near);
     }
 
-    private static void Single(Graphics g, MetricItem item, int x, float y)
+    private static bool Chinese => LanguageManager.CurrentLang.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
+
+    private static void Label(Graphics g, MetricItem item, int x, float y)
     {
-        bool zh = LanguageManager.CurrentLang.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
-        var tint=src.UI.PanelArt.Accent(item.Key);
+        string label = MetricCatalog.Compact(item.Key, Chinese);
+        string face = label.Length > 0 && label[0] > 127 ? "Microsoft YaHei UI" : "Segoe UI Semibold";
+        Text(g, label, x+4, y, 50, TextSize, Art.Accent(item.Key), StringAlignment.Center, face);
+    }
+
+    private static void Reading(Graphics g, MetricItem item, int x, float y, bool showLabel = true)
+    {
         if (item.Key.StartsWith("DASH."))
         {
             string text=string.IsNullOrWhiteSpace(item.TextValue) ? "—" : item.TextValue;
             if (item.Key=="DASH.Time" && text.Contains(' ')) text=text[(text.LastIndexOf(' ')+1)..];
-            Text(g,text,x+5,y,ColumnWidth-10,19,tint,StringAlignment.Center,zh ? "Microsoft YaHei UI" : "Segoe UI");
+            Text(g,text,x+5,y,ColumnWidth-10,19,Art.Accent(item.Key),StringAlignment.Center,Chinese ? "Microsoft YaHei UI" : "Segoe UI");
             return;
         }
-        string label=MetricCatalog.Compact(item.Key,zh);
-        Text(g,label,x+4,y,40,16,tint,StringAlignment.Near,zh ? "Microsoft YaHei UI" : "Segoe UI");
-        bool wide=MetricUtils.GetType(item.Key) is MetricType.DataSpeed or MetricType.RPM or MetricType.FPS;
-        Readout(g,item,x+48,x+(wide ? 96 : 103),y,22,15,wide ? 42 : 35);
-    }
-
-    private static void Pair(Graphics g, Column col, int x, Rows rows, Color tint, string? sharedLabel)
-    {
-        if (sharedLabel != null)
-            Text(g,sharedLabel,x+7,rows.Center,44,20,tint,StringAlignment.Center);
-        else
-        {
-            bool zh = LanguageManager.CurrentLang.StartsWith("zh",StringComparison.OrdinalIgnoreCase);
-            string face = zh ? "Microsoft YaHei UI" : "Segoe UI Semibold";
-            Text(g,zh ? "内存" : "RAM",x+7,rows.Top,44,19,tint,StringAlignment.Center,face);
-            Text(g,zh ? "磁盘" : "Disk",x+7,rows.Bottom,44,19,tint,StringAlignment.Center,face);
-        }
-        Readout(g,col.Top!,x+52,x+108,rows.Top,24,16,31);
-        Readout(g,col.Bottom!,x+52,x+108,rows.Bottom,24,16,31);
+        if (showLabel) Label(g, item, x, y);
+        bool wide = MetricUtils.GetType(item.Key) is MetricType.DataSpeed or MetricType.RPM or MetricType.FPS;
+        Readout(g, item, x+58, x+(wide ? 104 : 110), y, wide ? 34 : 28);
     }
 
     private static void Network(Graphics g, Column col, int x, Rows rows)
@@ -179,7 +168,7 @@ internal static class DialStrip
             g.DrawLine(pen,cx,y-direction*8,cx,tip);
             g.DrawLine(pen,cx-6,tip-direction*6,cx,tip);
             g.DrawLine(pen,cx+6,tip-direction*6,cx,tip);
-            Readout(g,k==0?col.Top!:col.Bottom!,x+28,x+94,y,24,16,45);
+            Readout(g,k==0?col.Top!:col.Bottom!,x+28,x+94,y,45);
         }
     }
 }

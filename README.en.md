@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.3/PulseBar-v1.9.3-windows-x64.zip"><img src="docs/readme/download-en.png" height="38" alt="Download PulseBar v1.9.3 for Windows x64 (ZIP)"></a>
+  <a href="https://github.com/thisshy/PulseBar/releases/download/v1.9.4/PulseBar-v1.9.4-windows-x64.zip"><img src="docs/readme/download-en.png" height="38" alt="Download PulseBar v1.9.4 for Windows x64 (ZIP)"></a>
   <a href="https://github.com/thisshy/PulseBar/releases"><img src="docs/readme/releases-en.png" height="38" alt="Releases"></a>
   <a href="README.md"><img src="docs/readme/language-en.png" height="38" alt="简体中文"></a>
 </p>
@@ -30,7 +30,7 @@ Want to know when your fans spin up? Keep CPU temperature and power in the taskb
   <img src="docs/readme/views-en.png" width="100%" alt="Taskbar settings with 32 selectable metrics on the left. A hover popup with sample uptime, clock speed, temperature, power and network readings on the right.">
 </p>
 
-- **Taskbar text size** in General lets you preview 80% to 150% in 5% steps. Save applies the new size to this device without changing the popup. Select Reset and save to return to 100%.
+- **Taskbar text size** in General lets you preview 80% to 150% in 5% steps. In the minimal layout, labels and readings share the same font size even when you rearrange them. Save applies the new size to this device without changing the popup. Select Reset and save to return to 100%.
 - **Popup groups** keep CPU readings together and GPU readings together, including VRAM. Reorder items within a group or drag between groups to swap entire blocks. Each group stays in one column.
 - **Order** lets you drag one tile onto another to swap them. Each column holds two readings. An odd item gets its own column. The default layout uses 288 pixels of width on a 40-pixel taskbar.
 - **Sensors** lets you select a GPU, disk, network adapter or fan source. If you have several drives or network connections, pick the one you want to follow.

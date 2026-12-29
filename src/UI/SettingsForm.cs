@@ -278,9 +278,9 @@ public sealed partial class SettingsForm : Form
             Box(g,new(0,1,616,40),9,Sheet);
             Label(g,"Aa",7,21,30,14,Ice,true,Center,true);
             Label(g,name,46,21,152,13.5f,Title,true);
-            float scale = _draft.TaskbarFontScale;
-            Label(g,"CPU",202,21,68,10*scale,Ice,true,Far,true);
-            Label(g,"54.3 °C",278,21,120,12*scale,Title,true,Near,true);
+            float size = DialStrip.TextSize / 2 * _draft.TaskbarFontScale;
+            Label(g,"CPU",202,21,68,size,Ice,true,Far,true);
+            Label(g,"54.3 °C",278,21,120,size,Title,true,Near,true);
         },()=>{});
         preview.TabStop = false;
         preview.Cursor = Cursors.Default;

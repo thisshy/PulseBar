@@ -201,7 +201,28 @@ foreach (int height in new[] { 40, 80 })
         Check(Math.Abs(scaleConfig.GetStyle().Size - baseline * percent / 100f) < .001f, "Standard taskbar font");
         using var image = new Bitmap(width,height);
         using (var g=Graphics.FromImage(image)) DialStrip.Paint(g,cols,image.Size,scaleConfig.TaskbarFontScale);
-        if (percent is 80 or 100 or 125 or 150)
+        if (height == 40 && percent == 130)
+        {
+            // Reversed disk/RAM and GPU temperature/power used to fall back to tiny labels.
+            int LabelRows(int column, int top, int bottom)
+            {
+                var bounds = cols[column].Bounds;
+                int rows = 0;
+                for (int y = top; y < bottom; y++)
+                    for (int x = bounds.Left + 2; x < bounds.Left + bounds.Width * 3 / 8; x++)
+                    {
+                        var pixel = image.GetPixel(x, y);
+                        if (Math.Max(pixel.R, pixel.G) < 100) continue;
+                        rows++;
+                        break;
+                    }
+                return rows;
+            }
+            int cpu = LabelRows(2, 0, height);
+            Check(cpu >= 10 && Math.Abs(cpu - LabelRows(3, 0, height)) <= 1, "One matching CPU and GPU label per pair");
+            Check(LabelRows(1, 0, height/2) >= cpu && LabelRows(1, height/2, height) >= cpu, "Full-size disk and memory labels");
+        }
+        if (percent is 80 or 100 or 125 or 130 or 150)
             image.Save(Path.Combine(output,$"font-{height}-{percent}.png"),ImageFormat.Png);
         layout.Build(cols,height,200);
         Check(layout.PanelWidth == 200 && cols[^1].Bounds.Right == 200, "Respect tray boundary after zoom");
