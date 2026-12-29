@@ -12,6 +12,14 @@ if (args is ["--interface",var dest]) { Application.SetUnhandledExceptionMode(Un
 if (args is ["--benchmark"]) { InteractionCheck.Run(); return; }
 if (args is ["--storage"]) { PersistenceCheck.Run(); return; }
 if (args is ["--hardware"]) { HardwareCheck.Run(); return; }
+if (args is ["--firmware-fans"])
+{
+    using var fans = new FirmwareFans();
+    fans.Update(true, true);
+    string Reading(string key) => fans.Get(key)?.ToString("0") ?? "unavailable";
+    Console.WriteLine($"Firmware channel 1: {Reading("CPU.Fan")}, channel 2: {Reading("CASE.Fan")}");
+    return;
+}
 
 Check(Radeon780M.ClockMHz(800_000_000)==800 && Radeon780M.ClockMHz(800)==800 && Radeon780M.ClockMHz(0)==null, "GPU clock units");
 var config = Settings.Load();

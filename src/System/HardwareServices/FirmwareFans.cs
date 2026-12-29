@@ -10,6 +10,7 @@ internal sealed class FirmwareFans : IDisposable
     private readonly HashSet<uint> supported = new();
     private long next;
     private bool checkedDevice;
+    private bool? hasStatus;
     private float? first, second;
     internal static bool ChannelOne { get; private set; }
     internal static bool ChannelTwo { get; private set; }
@@ -17,6 +18,7 @@ internal sealed class FirmwareFans : IDisposable
     private void Open()
     {
         checkedDevice=true;
+        hasStatus=null;
         using var board=new ManagementObjectSearcher("root\\cimv2","SELECT Manufacturer FROM Win32_ComputerSystem");
         using var systems=board.Get();
         if (!systems.Cast<ManagementBaseObject>().Any(o=>string.Equals(o["Manufacturer"] as string,"LENOVO",StringComparison.OrdinalIgnoreCase))) return;
@@ -33,10 +35,9 @@ internal sealed class FirmwareFans : IDisposable
         device=devices.Cast<ManagementObject>().FirstOrDefault(d=>d["Active"] is true);
     }
 
-    // This provider returns a BOOLEAN success flag plus a separate UINT32 speed.
-    // Zero is valid only when the call actually succeeded.
-    internal static float? Decode(object? success,object? value) =>
-        success is true && value is uint rpm && rpm<=15_000 ? rpm : null;
+    // A successful invocation can report a stationary fan. Missing data is never zero.
+    internal static float? Decode(object? value, bool success=true) =>
+        success && value is uint rpm && rpm<=15_000 ? rpm : null;
 
     private float? Read(uint id)
     {
@@ -44,7 +45,12 @@ internal sealed class FirmwareFans : IDisposable
         using var input=device.GetMethodParameters("GetFeatureValue");
         input["IDs"]=id;
         using var result=device.InvokeMethod("GetFeatureValue",input,null);
-        return Decode(result?["ReturnValue"],result?["value"]);
+        if (result==null) return null;
+        // Some System.Management providers expose only "value". Indexing the absent
+        // ReturnValue throws ManagementException, even after a successful call.
+        hasStatus ??= result.Properties.Cast<PropertyData>().Any(p =>
+            p.Name.Equals("ReturnValue",StringComparison.OrdinalIgnoreCase));
+        return Decode(result["value"], !hasStatus.Value || result["ReturnValue"] is true);
     }
 
     // Runs on the regular hardware worker. Never query WMI from the UI paint loop.

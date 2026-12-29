@@ -32,9 +32,9 @@ internal static class ReleaseChecks
         CheckFilters();
         CheckPreview();
         CheckGaps();
-        Check(FirmwareFans.Decode(true, 0u) == 0 && FirmwareFans.Decode(true, 2550u) == 2550 &&
-              FirmwareFans.Decode(false, 0u) == null && FirmwareFans.Decode(true, null) == null &&
-              FirmwareFans.Decode(null, 0u) == null && FirmwareFans.Decode(true, uint.MaxValue) == null,
+        Check(FirmwareFans.Decode(0u) == 0 && FirmwareFans.Decode(2550u, true) == 2550 &&
+              FirmwareFans.Decode(0u, false) == null && FirmwareFans.Decode(null) == null &&
+              FirmwareFans.Decode(-1) == null && FirmwareFans.Decode(uint.MaxValue) == null,
               "A failed firmware call must never produce a zero reading");
         Console.WriteLine("PASS: firmware status and speed validation");
     }
